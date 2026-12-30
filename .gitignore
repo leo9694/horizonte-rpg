@@ -1,0 +1,13 @@
+.godot/
+*.lnk
+
+# Recursos de terceiros instalados localmente
+assets/*.fbx
+assets/spells/*.fbx
+assets/*.res
+vfx/*.png
+vfx/*.tga
+.env
+.env.*
+export_presets.cfg
+__pycache__/

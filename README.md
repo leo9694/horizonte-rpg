@@ -1,0 +1,216 @@
+# Horizonte RPG
+
+Protótipo de RPG 3D em Godot 4.7.2 com combate em tempo real, seis magias base,
+variantes procedurais, fusões e invocações.
+
+![Invocação com carga máxima](testes-vfx/invocacao-carga-maxima.png)
+
+## Como executar
+
+O repositório inclui o código, as cenas, os shaders, os testes e a Universal Animation
+Library de Quaternius (CC0). Os modelos Mixamo e os arquivos do pacote de magias
+são instalados localmente, com as respectivas permissões de uso.
+
+1. Instale o Godot 4.7.2 e Python 3.10 ou superior.
+2. Coloque os modelos Mixamo `X Bot.fbx` e `Y Bot.fbx` e o arquivo
+   `Human Spellcasting Animations FREE.zip` em Downloads. Use os modelos com
+   esqueleto e o pacote com animações HumanF em FBX e texturas de magia.
+3. Na raiz do projeto, execute o comando abaixo. O instalador importa os arquivos
+   e gera as quatro bibliotecas de animação para os dois personagens.
+
+```sh
+python tools/instalar.py --godot godot
+```
+
+Se o Godot estiver fora do PATH, substitua o segundo `godot` pelo caminho completo
+do executável entre aspas. Use `--source "pasta"` para indicar outra pasta de recursos.
+Abra `project.godot` no editor e pressione F5.
+
+## Controles
+
+- WASD para andar na direção da câmera. Pressione Shift uma vez para correr e outra para voltar a andar.
+- Espaço inicia uma esquiva de 4,6 m na direção de WASD ou para a frente se parado.
+  Um segundo toque em até 0,26 s converte a esquiva em salto lateral de 4,2 m.
+  A escolhe esquerda e D escolhe direita. Sem direção lateral, o salto vai para a direita.
+  A recarga de 2,5 s começa no primeiro toque. Esquivar interrompe a canalização.
+- Q para saltar. Mova o mouse para olhar e use a roda para aproximar ou afastar.
+- Esc libera o cursor. Clique esquerdo na janela para capturar de novo.
+
+A área jogável mede 192 × 192 m. As árvores e montanhas além da borda são decorativas.
+A cena world.tscn instancia player.tscn. Selecione Hero para ajustar velocidades,
+impulso do salto e sensibilidade da câmera no inspetor.
+
+O X Bot usa os materiais do FBX original. A biblioteca movement.res contém quatro
+clipes da Universal Animation Library de Quaternius adaptados ao esqueleto Mixamo.
+O Godot remove o sufixo Loop dos nomes na importação. Para regenerar a biblioteca
+após importar os arquivos, execute o Godot na pasta do projeto com
+`--headless -s tools/retarget.gd`. A licença da UAL está em assets/UAL-license.txt.
+
+## Magias
+
+Use os números da fileira superior ou do teclado numérico com Num Lock ativo.
+Mire pelo centro da tela. A mira verde indica assistência em um alvo próximo.
+É possível andar, correr, saltar e ajustar a direção até o disparo. Uma tecla pressionada
+nos últimos 0,23 s do gesto prepara a próxima magia. T cria ou remove três cristais de treino.
+
+| Tecla | Magia | Efeito | Dano | Recarga |
+|---|---|---|---|---|
+| 1 | Chama | Projétil de fogo | 35 | 1,5 s |
+| 2 | Gelo | Projétil rápido | 40 | 1,5 s |
+| 3 | Feixe | Atravessa alvos em linha | 60 | 3 s |
+| 4 | Trovão | Descarga no chão sob a mira ou o alvo | 75 | 3,5 s |
+| 5 | Pulso | Onda em um raio de 6 m | 50 | 4 s |
+| 6 | Invocação | Três miniaturas do X Bot | 24 de ataque, 32 de explosão e 36 de cura | 6 s |
+
+## Invocação
+
+O Arcanista usa Raio de luz. O Demolidor corre até o inimigo e explode ao chegar
+ou após 3 s de perseguição. O Curandeiro recupera a vida do invocador até o máximo.
+Arcanista e Curandeiro agem uma vez e somem 3 s depois. O gesto usa Call1H01_L.
+Cada estágio acrescenta um trio à magia original (3, 6, 9, 12, 15) ou uma miniatura
+às especializações (1 a 5). A potência total de cada função (×1, ×2, ×4, ×8, ×16)
+é dividida entre as miniaturas. A barra de carga mostra a quantidade prevista.
+A cor e o padrão do corpo seguem o elemento. Coroas identificam Arcanistas,
+espinhos identificam Demolidores e asas com auréola identificam Curandeiros.
+O elemento visual de cura ou explosão não acrescenta efeitos de estado.
+Use tools/test_summon_charge.gd para testar os grupos e a potência total.
+
+Cada variante invoca uma especialização. O Arcanista recebe uma magia procedural
+de alcance, o Demolidor varia em velocidade, dano e raio, e o Curandeiro varia
+em cura. Fusões também lançam uma magia secundária. Os inimigos podem invocar
+e deixar essas magias como recompensa. O teste está em tools/test_summon.gd.
+
+## Canalização
+
+Toque na tecla para lançar a magia básica ou segure e solte para carregar.
+A potência passa de 1× para 2×, 4×, 8× e 16× a cada segundo completo.
+Aos 4 s o disparo é automático. A recarga começa no disparo.
+A aura acompanha o personagem e a barra indica tempo e potência.
+
+- Chama e Gelo disparam de 1 a 16 projéteis. A área da explosão do último projétil dobra por nível.
+- Feixe dobra o dano e a área da seção transversal a cada nível.
+- Trovão e Pulso repetem o ataque de 1 a 16 vezes no local do disparo.
+
+Os cinco clipes completos HumanF de Human Spellcasting Animations FREE estão em
+assets/spells. Para recriar assets/spells.res use Godot com --headless -s tools/spells.gd.
+Futuros alvos devem pertencer ao grupo magic_targets e implementar take_damage(amount).
+
+
+
+## Efeitos e desempenho
+
+F3 alterna entre os efeitos completos e o modo leve. O modo leve diminui o número de
+partículas, retira as distorções e luzes de impacto e simplifica os cristais em órbita.
+A troca vale para os novos efeitos. Para iniciar no modo leve, ative Reduced Effects no
+nó Hero/Spells. Para desativar a vibração do trovão, desmarque Camera Shake em Hero.
+
+As 13 texturas de vfx vieram do pacote Human Spellcasting Animations FREE. O arquivo
+vfx/visuals.gd reúne os emissores e materiais. Os shaders controlam os símbolos, os rastros,
+a refração, as partículas e a vinheta. O componente aura.gd acompanha a carga. Em
+magic_fx.gd cada impacto aplica seu dano independentemente da qualidade gráfica.
+
+Consulte [as medições e capturas](testes-vfx/resultado.md).
+
+## Núcleo Arcano e grimório
+
+O primeiro jogo começa com Chama, Gelo, Feixe, Trovão e Pulso. O Núcleo Arcano
+fica em (0, 0) no plano XZ. Cada 50 pontos de dano acumulado criam uma magia.
+O progresso excedente é mantido. As recompensas ficam juntas num orbe aos pés do núcleo.
+
+- E perto do orbe coleta todas as magias pendentes.
+- Tab abre a coleção pela magia mais recente. Use Anterior e Mais para navegar.
+- Esc libera o mouse. Clique numa habilidade da barra para abrir a descrição.
+- No grimório, escolha a magia e clique em Equipar na tecla desejada.
+  Se ela já estiver em outra tecla, as duas trocam de lugar.
+- Tab, Esc ou Fechar devolve o controle à câmera.
+
+## DNA das novas magias
+
+Em cada grupo de cinco drops, quatro são variantes de uma magia e um é uma
+fusão, em posição aleatória. O progresso do grupo é salvo mesmo se houver
+itens no chão. As cinco originais e os códigos anteriores mantêm os efeitos antigos.
+
+| Animação | Formas possíveis |
+|---|---|
+| Chama | Orbe de lava, Brasa errante, Bomba de cinzas |
+| Gelo | Gota de água, Lança de geada, Bola de neve |
+| Feixe | Raio de luz, Jato de água, Arco de plasma |
+| Trovão | Queda de meteorito, Chuva de granizo, Descarga elétrica |
+| Pulso | Onda de lama, Maré alta, Abalo sísmico |
+
+Cada forma aceita dois efeitos compatíveis. A zona persistente volta a testar quem está no
+solo. A combustão acompanha os alvos acertados. Dispersão atinge um raio maior,
+reverberação repete o golpe após um intervalo, concentração dá bônus no centro
+e salto busca outro alvo que ainda não foi atingido. Esse efeito é aplicado uma vez por
+conjuração, no último impacto de uma rajada.
+
+A massa do material e a força aumentam o dano, mas também o custo em tempo.
+Aumentar o raio distribui o dano por uma área maior e reduz o dano por alvo, mantendo
+os demais genes iguais. A paleta, o formato e os efeitos dependem do material.
+A carga máxima leva entre 2 e 4 segundos. Confira os valores individuais no grimório.
+
+## Efeitos elementais e fusões de variantes
+
+Use T para criar três cristais de treino com 500 PV. Os dois laterais patrulham
+a área. O nome e a duração dos efeitos aparecem sobre o alvo. O núcleo é
+um objeto de coleta fixo e continua registrando o dano dos ataques.
+
+- Lama, neve, choque e terra reduzem o movimento.
+- Fogo causa queimadura a cada meio segundo. Lava também desacelera.
+  Meteoritos também deixam o alvo vulnerável.
+- Água e Pulso afastam o alvo do conjurador.
+- Gelo e granizo imobilizam o alvo e aumentam o dano recebido.
+- Luz aumenta o dano recebido. Plasma e cinzas combinam exposição e lentidão.
+
+A intensidade e a duração vêm do DNA. Cada componente afeta cada alvo uma
+vez por conjuração. Reaplicar o mesmo elemento conserva a maior intensidade
+e a maior duração restante. Entre lentidões ou vulnerabilidades simultâneas,
+vale a mais forte. O movimento volta ao normal quando o efeito termina.
+
+Cada nova fusão usa duas variantes compatíveis, com formas, cores, atributos,
+efeitos e códigos próprios. O primeiro componente escala até 16× e o segundo
+até 4×. A animação é a do primeiro. Fusões anteriores mantêm as formas originais.
+
+Tab abre o grimório. Zerar grimório pede confirmação antes de apagar as magias
+coletadas e restaurar as teclas de 1 a 6. O progresso do núcleo e os itens no chão
+continuam disponíveis. A operação confirmada é salva imediatamente.
+
+O arquivo local user://spellbook_v1.cfg guarda a coleção. Os testes usam dados
+separados. Execute com --headless --fixed-fps 60 -s tools/test_elements.gd para
+testar estados e reset, tools/test_variants.gd para a distribuição e os ataques e
+tools/test_dna.gd para compatibilidade com os códigos antigos.
+
+## Combate contra os Y Bots
+
+Oito magos ocupam a planície. O primeiro fica à esquerda do núcleo. Eles começam
+a reagir quando você anda ou inicia uma magia. Aproxime-se a 14 metros ou acerte um
+deles para iniciar o combate. O círculo vermelho anuncia o ataque. Saia da área
+antes do disparo. O grimório pausa a partida até ser fechado.
+
+Cada mago tem 240 PV e duas magias de gestos diferentes, sorteadas entre variantes
+e fusões. O mago escolhe entre elas conforme a distância e a recarga.
+Ele se aproxima para usar pulsos e mantém distância para feixes e trovões.
+A aura e o multiplicador mostram a carga, até ×16. A mira trava pouco antes
+do disparo. Se perceber um ataque, ele pode abandonar uma carga inicial e
+esquivar após 0,16 a 0,32 s. A esquiva leva de 2,6 a 4 s para recarregar.
+O Y Bot usa
+as mesmas animações de movimento e conjuração do herói, adaptadas ao seu esqueleto.
+O congelamento interrompe a preparação. Os dois lados recebem efeitos elementais.
+
+O herói tem 450 PV e recupera 12 PV por meio segundo após 8 segundos sem dano
+e sem efeitos ativos. Ao cair, ele retorna em 3 segundos e ganha 3 segundos
+de proteção. Os inimigos vivos voltam aos pontos de origem. Os derrotados
+são substituídos após 24 segundos.
+
+Cada inimigo derrotado deixa uma das suas duas magias na posição em que caiu.
+Aproxime-se a até 3,2 m e pressione E. Use Tab para ver a magia com o mesmo DNA,
+atributos e efeitos do inimigo. Cada esfera de inimigo dura 60 segundos de jogo. O tempo restante é salvo com
+a coleção e aparece sobre a esfera nos 10 segundos finais. O grimório pausa o tempo.
+Se também houver recompensas do núcleo ao alcance, pressione E novamente para elas.
+
+Para gerar as bibliotecas do Y Bot passe -- --ybot aos scripts tools/retarget.gd e
+tools/spells.gd. Para testar o combate use --headless --fixed-fps 60 -s tools/test_arena.gd
+ou tools/test_loot.gd. Os testes usam salvamentos separados.
+Use tools/test_ai.gd para testar alcance, esquiva e canalização e tools/test_push.gd
+para conferir o deslocamento por impacto a 30, 60 e 120 Hz.
+Use tools/test_dash.gd para verificar esquiva, salto lateral e expiração das esferas.

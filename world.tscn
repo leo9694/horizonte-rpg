@@ -1,0 +1,91 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://player.tscn" id="1"]
+[ext_resource type="Script" path="res://landscape.gd" id="2"]
+
+[ext_resource type="Script" path="res://core.gd" id="3"]
+
+[ext_resource type="Script" path="res://arena.gd" id="4"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Day"]
+sky_top_color = Color(0.16,0.5,0.8,1)
+sky_horizon_color = Color(0.85,0.94,0.96,1)
+sky_curve = 0.09
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("Day")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.72,0.81,0.95,1)
+ambient_light_energy = 0.65
+tonemap_mode = 0
+fog_enabled = true
+fog_light_color = Color(0.57,0.72,0.82,1)
+fog_density = 0.004
+
+[sub_resource type="BoxShape3D" id="Floor"]
+size = Vector3(220,1,220)
+
+[sub_resource type="FastNoiseLite" id="Noise"]
+frequency = 0.035
+fractal_octaves = 5
+
+[sub_resource type="Gradient" id="Grass"]
+offsets = PackedFloat32Array(0.05,0.39,0.65,0.99)
+colors = PackedColorArray(0.19,0.37,0.26,1,0.35,0.52,0.27,1,0.51,0.62,0.31,1,0.77,0.72,0.43,1)
+
+[sub_resource type="NoiseTexture2D" id="Meadow"]
+seamless = true
+color_ramp = SubResource("Grass")
+noise = SubResource("Noise")
+
+[sub_resource type="StandardMaterial3D" id="Green"]
+albedo_color = Color(0.79,0.83,0.83,1)
+albedo_texture = SubResource("Meadow")
+uv1_scale = Vector3(12,12,1)
+
+[sub_resource type="PlaneMesh" id="Plain"]
+size = Vector2(270,270)
+material = SubResource("Green")
+
+[node name="World" type="Node3D"]
+
+[node name="Daylight" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-42,-48,0)
+light_color = Color(1,0.91,0.76,1)
+light_energy = 0.95
+shadow_enabled = true
+directional_shadow_max_distance = 45.0
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0,-0.5,0)
+shape = SubResource("Floor")
+
+[node name="Meadow" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Plain")
+
+[node name="Scenery" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Hero" parent="." instance=ExtResource("1")]
+position = Vector3(-0.47,0,5.5)
+
+[node name="Core" type="Node3D" parent="."]
+position = Vector3(0,1.15,0)
+script = ExtResource("3")
+
+
+
+
+
+[node name="Arena" type="Node3D" parent="."]
+script = ExtResource("4")
