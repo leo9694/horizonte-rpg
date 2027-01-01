@@ -2,7 +2,7 @@
 
 ## Arena 3×3
 
-Esta branch reúne o menu de Arena, o jogador com dois aliados contra três inimigos,
+O jogo reúne o menu de Arena, o jogador com dois aliados contra três inimigos,
 o renascimento em seis segundos e a coleta automática de habilidades. A partida começa
 com cinco magias equipadas. O grimório e a barra de combate geram os ícones a partir
 do DNA e da arte de `ui/arcana.png`.
@@ -12,24 +12,32 @@ para elementos e L3 para ordenar. O analógico direito troca a magia de compara�
 na horizontal e a página na vertical. A confirma, X favorita e B volta. Em combate,
 R3 trava a mira, A pula e B esquiva ou corre. Start abre a pausa.
 
-### Ambiente local da Arena
+## Jogar
 
-A versão Windows foi testada no Godot 4.8 com o esqueleto UAL. O código-fonte
-mantém os arquivos de terceiros separados. Clonar a branch sozinho não instala
-esses recursos e o instalador antigo não os gera todos. Além das dependências
-da versão inicial, são usados no diretório `assets/` os arquivos locais
-`Dying.fbx`, `Magic2H.fbx`, `Ch30.glb` e suas texturas, e as bibliotecas
-`combat_mix.res`, `acrobatics.res`, `falls.res` e `reactions.res`.
+No Windows x64, clone o repositório e abra **Jogar.cmd**. O primeiro uso requer
+internet. O inicializador baixa o Godot 4.7.2 oficial, verifica o SHA-256 e o
+extrai em %LOCALAPPDATA%\HorizonteRPG. Não é necessário instalar Python.
+Pressione Enter no menu. Em caso de problema com Vulkan, execute
+Jogar.cmd --opengl no Prompt de Comando.
 
-Os scripts de conversão em `tools/mocap/` rodam em um projeto Godot separado,
-com `UAL.glb` e os FBX numerados pela posição no ZIP original, começando em zero.
-Importe os recursos antes de executar cada script `bake*.gd` com
-`godot --headless -s` e copie os quatro arquivos .res gerados para `assets/`.
-Use a mesma ordem de arquivos do pacote de animações do projeto.
+Com Godot 4.7.2 instalado, inclusive no Linux e macOS, importe project.godot
+e pressione F5. Pelo terminal, execute godot --headless --import e depois godot.
 
-### Documentação da versão inicial
+O jogo usa o modelo e os clipes da Universal Animation Library de Quaternius
+(CC0, veja assets/UAL-license.txt). assets/animations.gd monta as bibliotecas
+em memória e vfx/art.gd cria as texturas. Algumas magias, quedas e esquivas
+compartilham gestos. Não é necessário obter os pacotes externos da versão
+anterior. Os scripts de conversão antigos são opcionais.
 
-Os controles e modos descritos abaixo se referem à versão anterior à Arena.
+## Verificação
+
+Após a importação, rode godot --headless --fixed-fps 60 -s tools/test_arena_match.gd
+para testar a Arena. Para medir os tempos de quadro em milissegundos, rode
+godot -s tools/medir.gd. A primeira execução pode incluir compilação de shaders.
+
+### Documentação histórica da versão inicial
+
+As instruções de instalação abaixo não se aplicam à Arena atual.
 
 Protótipo de RPG 3D em Godot 4.7.2 com combate em tempo real, seis magias base,
 variantes procedurais, fusões e invocações.

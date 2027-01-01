@@ -2,11 +2,32 @@
 *.lnk
 
 # Recursos de terceiros instalados localmente
-assets/*.fbx
-assets/spells/*.fbx
-assets/*.res
-vfx/*.png
-vfx/*.tga
+/assets/XBot.fbx
+/assets/YBot.fbx
+/assets/Dying.fbx
+/assets/Magic2H.fbx
+/assets/spells/MagicAttack*.fbx
+/assets/movement.res
+/assets/y_move.res
+/assets/combat_mix.res
+/assets/acrobatics.res
+/assets/reactions.res
+/assets/falls.res
+/assets/spells.res
+/assets/y_cast.res
+/vfx/Burn_Mark.png
+/vfx/Fireball_Texture.tga
+/vfx/Flame_Texture.tga
+/vfx/IceRing_Texture.tga
+/vfx/IceSpike_Texture.png
+/vfx/Lightning_Texture.png
+/vfx/Ring_Texture.tga
+/vfx/Seal.png
+/vfx/Shield.png
+/vfx/Shockwave_Cone.png
+/vfx/Shockwave_Ground_Texture.png
+/vfx/Smoke_Texture.tga
+/vfx/Star.png
 .env
 .env.*
 export_presets.cfg

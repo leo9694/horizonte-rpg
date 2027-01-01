@@ -4,7 +4,7 @@ const DNA=preload("res://skill_dna.gd")
 const V=preload("res://vfx/visuals.gd")
 const CLIPS=preload("res://spells.gd").CLIPS
 const RELEASE=preload("res://spells.gd").RELEASE
-const LIB=preload("res://assets/combat_mix.res")
+static var LIB:AnimationLibrary=preload("res://assets/animations.gd").combat
 var hit_pose=preload("res://hit_pose.gd").new()
 var steps=preload("res://lock_steps.gd").new()
 const BODY=preload("res://combat_body.gd")
@@ -54,7 +54,7 @@ var team_ring:Node3D
 var anger:=0.
 @onready var model:Node3D=$YBot
 @onready var anim:AnimationPlayer=$YBot/AnimationPlayer
-@onready var rig:Skeleton3D=$YBot/Skeleton3D
+@onready var rig:Skeleton3D=$YBot/Armature/Skeleton3D
 
 func _ready():
 	home=position
@@ -70,11 +70,14 @@ func _ready():
 			mesh.material_override=blue
 		model.rotation.y=PI
 	else:
-		preload("res://enemy_skin.gd").install(rig)
+		var red=StandardMaterial3D.new()
+		red.albedo_color=Color("c43242")
+		for mesh in model.find_children("*","MeshInstance3D",true,false):mesh.material_override=red
+		model.rotation.y=PI
 		body.add_to_group("enemy_hitbox")
 	body.damaged.connect(_hit)
 	body.defeated.connect(_die)
-	anim.add_animation_library("move",steps.movement(preload("res://assets/y_move.res")))
+	anim.add_animation_library("move",steps.movement(preload("res://assets/animations.gd").movement))
 	rig.add_child(steps)
 	body.struck.connect(hit_pose.react.bind(model))
 	anim.play("move/Idle")
@@ -343,12 +346,12 @@ func _begin_cast():
 	_update_warning(gene)
 	orb=BoneAttachment3D.new()
 	rig.add_child(orb)
-	orb.bone_name="mixamorig_RightHand" if gene.base in [0,1,3,DNA.DARK] else "mixamorig_LeftHand"
+	orb.bone_name="hand_r" if gene.base in [0,1,3,DNA.DARK] else "hand_l"
 	preload("res://magic_fx.gd").orb(orb,gene.color,.12,gene.base==DNA.DARK)
 	if gene.base in [2,4,DNA.LIGHT]:
 		second_orb=BoneAttachment3D.new()
 		rig.add_child(second_orb)
-		second_orb.bone_name="mixamorig_RightHand"
+		second_orb.bone_name="hand_r"
 		preload("res://magic_fx.gd").orb(second_orb,gene.color,.12)
 	aura=preload("res://aura.gd").new()
 	add_child(aura)
@@ -408,7 +411,7 @@ func _animate_cast(delta:float,distance:float):
 			_launch(gene.partner,start,floori(sqrt(power)))
 			if cast_index<0: return
 		next_slot=1-cast_index
-	if pose.time>=pose.clip.length:
+	if released and pose.time>=pose.clip.length:
 		_cancel()
 		delay=1.35
 

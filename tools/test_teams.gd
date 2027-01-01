@@ -7,13 +7,12 @@ func check(ok,label):
 func frames(n):
 	for i in n:await physics_frame
 func check_models(arena):
-	for enemy in arena.enemies:
-		var ch=enemy.rig.get_node_or_null("Ch30")
-		check(ch!=null and ch.visible and ch.skin.get_bind_count()==65 and ch.mesh.get_surface_count()==2,"Ch30 com pele e esqueleto")
-		check(enemy.rig.find_children("*","MeshInstance3D",true,false).filter(func(m):return m.visible).size()==1,"sem modelo duplicado")
-	for ally in arena.allies:
-		check(not ally.rig.has_node("Ch30"),"aliado preservado")
-	check(not arena.hero.spells.skeleton.has_node("Ch30"),"jogador preservado")
+	for bot in arena.enemies+arena.allies:
+		var meshes=bot.rig.find_children("*","MeshInstance3D",true,false).filter(func(m):return m.visible and m.skin!=null)
+		check(meshes.size()==1 and meshes[0].skin!=null,"um modelo com pele")
+		check(bot.rig.find_bone("pelvis")>=0 and bot.rig.find_bone("hand_r")>=0,"esqueleto UAL")
+		var expected=Color("279dde") if bot.allied else Color("c43242")
+		check(meshes[0].material_override.albedo_color.is_equal_approx(expected),"cor da equipe")
 
 func run():
 	var world=load("res://world.tscn").instantiate()
@@ -63,7 +62,7 @@ func run():
 	await frames(10)
 	check(a.started and a.enemies[0].opponent==a.allies[0],"combate continua após derrota do jogador")
 	for ap in [ally.anim,foe.anim,h.player]:
-		check(ap.current_animation=="death/Dying" and ap.current_animation_length>4.3,"Mixamo Dying")
+		check(ap.current_animation=="death/Dying" and ap.current_animation_length>0.,"queda UAL")
 	check(h.collision_layer==0 and ally.collision_layer==0 and foe.collision_layer==0,"sem colisão após morte")
 	await frames(270)
 	check(a.drops.size()==1,"apenas inimigo deixa magia após a queda")

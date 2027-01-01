@@ -1,9 +1,9 @@
 extends Node3D
 const DNA=preload("res://skill_dna.gd")
 const V=preload("res://vfx/visuals.gd")
-const MODEL=preload("res://assets/XBot.fbx")
-const MOVE=preload("res://assets/movement.res")
-const CAST=preload("res://assets/spells.res")
+const MODEL=preload("res://assets/UAL.glb")
+static var MOVE:AnimationLibrary=preload("res://assets/animations.gd").movement
+static var CAST:AnimationLibrary=preload("res://assets/animations.gd").casts
 const FX=preload("res://variant_fx.gd")
 var caster
 var gene:Dictionary
@@ -64,7 +64,7 @@ func setup():
 	anim=model.get_node("AnimationPlayer")
 	anim.add_animation_library("move",MOVE)
 	anim.play("move/Sprint" if role==1 else "move/Idle")
-	model.get_node("Skeleton3D").add_child(pose)
+	model.get_node("Armature/Skeleton3D").add_child(pose)
 	if role!=1:
 		pose.begin(CAST.get_animation("Direct1H01_L" if role==0 else "Omni01"))
 	add_child(label)

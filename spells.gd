@@ -32,7 +32,7 @@ var casting := false
 var instant_ready:=false
 var slot := -1
 
-const LIB = preload("res://assets/combat_mix.res")
+static var LIB:AnimationLibrary=preload("res://assets/animations.gd").combat
 const RANGE := 24.0
 var max_charge := 4.0
 var channeling := false
@@ -50,7 +50,7 @@ var queued := -1
 var queue_time := 0.0
 var pose := preload("res://cast_pose.gd").new()
 @onready var hero = get_parent()
-@onready var skeleton: Skeleton3D = $"../XBot/Skeleton3D"
+@onready var skeleton: Skeleton3D = $"../XBot/Armature/Skeleton3D"
 @onready var orbit: Node3D = $"../Orbit"
 @onready var camera: Camera3D = $"../Orbit/Camera3D"
 
@@ -220,7 +220,7 @@ func _physics_process(delta):
 				pose.time = maxf(pose.time,RELEASE[current.base])
 		if not released and not channeling and pose.time>=RELEASE[current.base]:
 			_release(point)
-		if pose.time>=pose.clip.length:
+		if released and pose.time>=pose.clip.length:
 			pose.clip = null
 			casting = false
 			slot = -1
@@ -275,7 +275,7 @@ func _start(i):
 	for side in sides:
 		var socket := BoneAttachment3D.new()
 		skeleton.add_child(socket)
-		socket.bone_name = "mixamorig_"+side+"Hand"
+		socket.bone_name = "hand_"+side.left(1).to_lower()
 		charges.append(socket)
 		FX.orb(socket,current.accent if current.has("partner") and side=="Right" else COLORS[i],0.095,current.base==DNA.DARK)
 	if current.has("partner"):

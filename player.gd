@@ -23,7 +23,7 @@ var running_roll:=false
 var backward_roll:=false
 var landing_left:=0.
 var air_time:=0.
-const AIR_CLIPS=preload("res://assets/acrobatics.res")
+static var AIR_CLIPS:AnimationLibrary=preload("res://assets/animations.gd").air
 const LOCK_STOP_DISTANCE:=1.05
 const LOCK_ORBIT_RATE:=2.8
 const MAX_STAMINA:=100.
@@ -65,7 +65,7 @@ func _ready():
 	body.defeated.connect(_die)
 	body.evaded_attack.connect(_check_perfect_roll)
 	body.damaged.connect(_on_damage)
-	var movement=steps.movement(preload("res://assets/movement.res"))
+	var movement=steps.movement(preload("res://assets/animations.gd").movement)
 	for key in AIR_CLIPS.get_animation_list():
 		if movement.has_animation(key):movement.remove_animation(key)
 		movement.add_animation(key,AIR_CLIPS.get_animation(key))

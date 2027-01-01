@@ -1,6 +1,6 @@
 extends SkeletonModifier3D
 
-const LIB=preload("res://assets/reactions.res")
+static var LIB:AnimationLibrary=preload("res://assets/animations.gd").hits
 const HEAVY_DAMAGE:=60
 var clip:Animation
 var elapsed:=0.

@@ -58,7 +58,7 @@ func run():
 	h.position=a.drops[0].node.global_position
 	await frames(6)
 	check(s.codes.size()==6 and a.drops.is_empty(),"coleta")
-	await frames(116)
+	await frames(ceili(a.RESPAWN_SECONDS * Engine.physics_ticks_per_second))
 	check(a.enemies.size()==3,"respawn do terceiro rival")
 	while s.codes.size()<47:
 		var code=s.DNA.roll_drop(a.rng)

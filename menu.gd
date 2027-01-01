@@ -1,5 +1,6 @@
 extends Control
 
+const ARENA = preload("res://arena_match.tscn")
 const GOLD=Color("d7b66b")
 const PAPER=Color("fff1ce")
 const OPTIONS=[Rect2(427,405,426,79),Rect2(489,510,302,46)]
@@ -10,6 +11,7 @@ var loading=false
 var pad=false
 
 func _ready():
+	preload("res://skill_icons.gd").prepare()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	font.font_names=PackedStringArray(["Georgia","Cambria","Times New Roman"])
 	pad=not Input.get_connected_joypads().is_empty()
@@ -46,7 +48,7 @@ func _input(e):
 		if selected==1:get_tree().quit()
 		else:
 			loading=true
-			get_tree().change_scene_to_file("res://arena_match.tscn")
+			get_tree().change_scene_to_packed(ARENA)
 
 func label(y,title,px,tint):
 	draw_string_outline(font,Vector2(0,y),title,HORIZONTAL_ALIGNMENT_CENTER,1280,px,5,Color("070809ac"))

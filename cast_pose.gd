@@ -28,7 +28,7 @@ func begin(animation: Animation):
 		else:
 			var parent := bone
 			while parent>0:
-				if parent==sk.find_bone("mixamorig_Spine"):
+				if parent==sk.find_bone("spine_01"):
 					tracks[bone] = t
 					break
 				parent = sk.get_bone_parent(parent)

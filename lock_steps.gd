@@ -1,6 +1,6 @@
 extends SkeletonModifier3D
 
-const LIB=preload("res://assets/combat_mix.res")
+static var LIB:AnimationLibrary=preload("res://assets/animations.gd").combat
 var phase:=0.
 var stride:=Vector3.ZERO
 var legs:=[]
