@@ -1,9 +1,10 @@
 extends Control
 
 const ARENA = preload("res://arena_match.tscn")
+const HERONS=preload("res://heron_match.tscn")
 const GOLD=Color("d7b66b")
 const PAPER=Color("fff1ce")
-const OPTIONS=[Rect2(427,405,426,79),Rect2(489,510,302,46)]
+const OPTIONS=[Rect2(394,392,492,62),Rect2(394,466,492,62),Rect2(508,544,264,42)]
 var font=SystemFont.new()
 var selected=0
 var stick_ready=true
@@ -28,27 +29,32 @@ func _input(e):
 				accept=e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed
 	elif e is InputEventKey and e.pressed and not e.echo:
 		pad=false
-		if e.keycode in [KEY_UP,KEY_DOWN,KEY_W,KEY_S,KEY_TAB]:move=1
+		if e.keycode in [KEY_UP,KEY_W]:move=-1
+		elif e.keycode in [KEY_DOWN,KEY_S,KEY_TAB]:move=1
 		accept=e.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]
 	elif e is InputEventJoypadButton and e.pressed:
 		pad=true
-		if e.button_index in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]:move=1
+		if e.button_index==JOY_BUTTON_DPAD_UP:move=-1
+		elif e.button_index==JOY_BUTTON_DPAD_DOWN:move=1
 		accept=e.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]
 	elif e is InputEventJoypadMotion and e.axis==JOY_AXIS_LEFT_Y:
 		if absf(e.axis_value)<.25:stick_ready=true
 		elif stick_ready and absf(e.axis_value)>.6:
 			stick_ready=false
 			pad=true
-			move=1
+			move=1 if e.axis_value>0 else -1
 	else:return
-	selected=(selected+move)%2
+	selected=posmod(selected+move,OPTIONS.size())
 	queue_redraw()
 	if accept:
 		get_viewport().set_input_as_handled()
-		if selected==1:get_tree().quit()
+		if selected==2:get_tree().quit()
 		else:
 			loading=true
-			get_tree().change_scene_to_packed(ARENA)
+			if selected==1 and DisplayServer.get_name()!="headless":
+				queue_redraw()
+				await RenderingServer.frame_post_draw
+			get_tree().change_scene_to_packed(HERONS if selected==1 else ARENA)
 
 func label(y,title,px,tint):
 	draw_string_outline(font,Vector2(0,y),title,HORIZONTAL_ALIGNMENT_CENTER,1280,px,5,Color("070809ac"))
@@ -115,11 +121,11 @@ func _draw():
 		draw_line(Vector2(22,y),Vector2(1258,y),Color("a9905666"))
 		for x in [22,1258]:diamond(Vector2(x,y),7,GOLD)
 	label(324,"H O R I Z O N T E",72,PAPER)
-	label(370,"M O D O   D E   J O G O",17,GOLD)
+	label(370,"E S C O L H A   A   A R E N A",17,GOLD)
 	for side in [-1,1]:
 		draw_line(Vector2(640+side*143,363),Vector2(640+side*252,363),Color("ad915c"))
 		diamond(Vector2(640+side*134,363),5,GOLD)
-	for i in 2:
+	for i in OPTIONS.size():
 		var r=OPTIONS[i]
 		var active=i==selected
 		var tint=GOLD if active else Color("877653")
@@ -128,8 +134,9 @@ func _draw():
 		if active:
 			draw_rect(r.grow(-5),Color("b68e4c99"),false,1)
 			for side in [-1,1]:diamond(r.get_center()+Vector2(side*(r.size.x*.5+11),0),8,GOLD)
-	label(441,"Arena",32,PAPER)
-	label(467,"3 × 3     ·     Você e 2 aliados contra 3 rivais",16,GOLD)
-	label(540,"Sair do jogo",20,PAPER if selected==1 else Color("c3b89f"))
-	label(616,"Cada partida começa com cinco magias aleatórias.",18,Color("d4c9b2"))
+	for i in 2:
+		var y=OPTIONS[i].get_center().y
+		label(y+9,["Arena Plana  3×3","Arena das Garças  3×3"][i],27,PAPER if i==selected else Color("c3b89f"))
+	label(572,"Sair do jogo",20,PAPER if selected==2 else Color("c3b89f"))
+	label(623,"Preparando a Arena das Garças…" if loading and selected==1 else "F4   Parar o tempo e voar     ·     C   Câmera livre durante a pausa",18,Color("d4c9b2"))
 	label(665,"A   Selecionar       ·       Direcional   Navegar" if pad else "Enter   Selecionar       ·       ↑ ↓   Navegar",16,GOLD)

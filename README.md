@@ -1,6 +1,42 @@
 # Horizonte RPG
 
-## Arena 3×3
+## Arenas 3×3
+
+Escolha **Arena Plana 3×3** ou **Arena das Garças 3×3** com as setas, W/S,
+controle ou mouse. Confirme com Enter, A ou clique. Para trocar de cenário,
+volte ao menu pela pausa e inicie outra partida.
+
+### Voo com o tempo parado
+
+Em qualquer arena, **F4** congela o combate e mantém a física do personagem.
+Use WASD para caminhar. Pressione Espaço ou E para decolar. Ao soltar os
+comandos no ar, você paira. O voo mantém a respiração e combina a pose de repouso com o pouso.
+Braços, pernas, tornozelos e inclinação são ajustados em tempo real.
+
+| Comando | Ação |
+| --- | --- |
+| Mouse e roda | Olhar ao redor e ajustar a distância da câmera do herói |
+| W, A, S, D | Andar ou voar em relação à câmera |
+| Espaço ou E | Decolar e subir |
+| Ctrl ou Q | Descer e pousar no contato com o solo |
+| G | Desligar a sustentação e cair com a gravidade |
+| Shift | Acelerar |
+| C | Alternar entre o herói e a câmera livre, sem física |
+| Alt | Segurar para usar o cursor e clicar no botão de câmera |
+| H | Mostrar ou ocultar as instruções |
+| F4 ou Esc | Encerrar a exploração e retomar o combate na posição anterior |
+
+A câmera livre deixa o personagem imóvel, inclusive no ar. Ao voltar para o
+herói, a velocidade e o estado de voo são preservados. O modo de exploração
+usa colisões do chão e dos combatentes. Na Arena das Garças, também considera
+a arquitetura de pedra, as estátuas e o relevo. Plantas, bandeiras, água e
+ornamentos finos são decorativos. As colisões extras não alteram as partidas.
+
+Para validar, execute godot --headless --fixed-fps 60 -s tools/test_flight.gd.
+
+Na Arena das Garças, F8 pausa o combate e abre o inspetor. Consulte o
+[guia do ambiente procedural](procedural_environment/README.md).
+
 
 O jogo reúne o menu de Arena, o jogador com dois aliados contra três inimigos,
 o renascimento em seis segundos e a coleta automática de habilidades. A partida começa

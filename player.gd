@@ -124,6 +124,7 @@ func _input(event):
 			movement = event.relative
 		pending_mouse += movement
 
+@onready var circular_arena:bool=get_parent().get_meta("herons",false)
 var pending_mouse := Vector2.ZERO
 @export var camera_shake := true
 var shake_amount := 0.0
@@ -143,6 +144,16 @@ func _update_camera(delta):
 	camera.h_offset = shake_amount*sin(Time.get_ticks_msec()*.095)
 	camera.v_offset = shake_amount*cos(Time.get_ticks_msec()*.132)
 	camera.position.z = lerpf(camera.position.z,zoom if body.hp>0 else maxf(zoom,5.8),1-exp(-15*delta))
+	if circular_arena:
+		# Interseção da haste da câmera com o limite interno das arquibancadas.
+		var arm=camera_rig.global_basis.z
+		var xz=Vector2(arm.x,arm.z)
+		var off=camera_rig.global_position+camera_rig.global_basis.x*camera.position.x
+		var pivot=Vector2(off.x,off.z)
+		var b=pivot.dot(xz)
+		var d=maxf(.001,xz.length_squared())
+		var span=sqrt(maxf(0.,b*b+d*(22.56*22.56-pivot.length_squared())))
+		camera.position.z=minf(camera.position.z,maxf(.42,(span-b)/d))
 	# Mantém a câmera acima do solo ao olhar para cima.
 	camera.position.y = maxf(0.0,(0.24-camera_rig.global_position.y+camera.position.z*sin(camera_rig.rotation.x))/cos(camera_rig.rotation.x))
 
@@ -335,8 +346,10 @@ func _physics_process(delta):
 		if air_time>.1:landing_left=.14 if running_jump else .18
 		air_time=0.
 	if dash_left>0.:landing_left=0.
-	position.x = clampf(position.x,-96,96)
-	position.z = clampf(position.z,-96,96)
+	if circular_arena:position=get_parent().get_node("Arena").confine(position)
+	else:
+		position.x = clampf(position.x,-96,96)
+		position.z = clampf(position.z,-96,96)
 	if walking_locked or (locked_roll and pad.has_target()):
 		direction=pad.target.global_position-global_position
 		direction.y=0.

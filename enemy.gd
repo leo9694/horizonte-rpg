@@ -183,8 +183,10 @@ func _physics_process(delta):
 	velocity=desired*body.speed_factor+body.push
 	velocity.y=-1.
 	move_and_slide()
-	position.x=clampf(position.x,-97,97)
-	position.z=clampf(position.z,-97,97)
+	if arena.circular:position=arena.confine(position)
+	else:
+		position.x=clampf(position.x,-97,97)
+		position.z=clampf(position.z,-97,97)
 	hit_pose.update_hit(delta,dodge_left>0.,cast_index>=0,chasing)
 	var actual=(get_real_velocity()-body.push).slide(Vector3.UP).limit_length(desired.length()*body.speed_factor)
 	steps.update_stride(actual.rotated(Vector3.UP,-model.rotation.y),is_on_floor(),delta)
@@ -252,7 +254,7 @@ func _position_for_cast(direction:Vector3,distance:float,delta:float) -> Vector3
 		return direction*(2.3 if cast_index>=0 else 4.2)
 	if distance<near:
 		var retreat_dir:Vector3=-direction
-		if absf(position.x-direction.x*3.)>96. or absf(position.z-direction.z*3.)>96.:
+		if arena.outside(position-direction*3.):
 			retreat_dir=direction.cross(Vector3.UP)*side
 		return retreat_dir*(2.1 if cast_index>=0 else 3.65)
 	if cast_index>=0: return Vector3.ZERO
@@ -309,7 +311,7 @@ func _consider_dodge(delta:float,distance:float):
 		_cancel()
 		delay=.5
 	elif cast_index>=0: _cancel()
-	if absf(position.x+escape.x*3.)>96. or absf(position.z+escape.z*3.)>96.: escape=-escape
+	if arena.outside(position+escape*3.): escape=-escape
 	dodge_dir=escape
 	dodge_left=.37
 	dodge_cooldown=arena.rng.randf_range(2.6,4.)
