@@ -24,9 +24,6 @@ func run():
 	root.add_child(w)
 	current_scene=w
 	var s=w.get_node("Hero/Spells")
-	var c=w.get_node("Core")
-	c.visible=false
-	c.remove_from_group("magic_targets")
 	s.hero.set_process_input(false)
 	var dummy=preload("res://target.gd").new()
 	dummy.position=Vector3(0,1.15,1.8)
@@ -59,17 +56,17 @@ func run():
 	s.unclaimed.append(DNA.SOLO+21)
 	s.saved_progress=17
 	s.save_book()
-	b.click(b.origin()+Vector2(735,26))
+	b.click(Vector2(665,662))
 	check(b.confirming,"confirmar")
 	await screenshot(143)
-	b.click(b.origin()+Vector2(300,301))
-	check(s.codes.size()==7 and not b.confirming,"cancelar")
+	b.click(Vector2(499,414))
+	check(s.codes.size()==s.starters.size()+1 and not b.confirming,"cancelar")
 	s.load_book()
 	check(s.equipped[1]==sample.code and s.slots[1]==sample,"recarregar fusão")
-	b.click(b.origin()+Vector2(735,26))
-	b.click(b.origin()+Vector2(600,299))
+	b.click(Vector2(665,662))
+	b.click(Vector2(771,414))
 	s.load_book()
-	check(s.codes==DNA.ORIGINALS and s.codes==s.equipped,"reset salvo")
+	check(s.codes==s.starters and s.codes.slice(0,5)==s.equipped,"reset salvo")
 	check(s.unclaimed.size()==1 and s.saved_progress==17,"drops preservados")
 	s.save_path=""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

@@ -18,6 +18,9 @@ func run():
 	current_scene=w
 	var h=w.get_node("Hero")
 	var a=w.get_node("Arena")
+	for ally in a.allies:
+		ally.set_physics_process(false)
+		ally.position=Vector3(80,0,-80)
 	for e in a.enemies:e.set_physics_process(false)
 	h.position=Vector3(0,0,40)
 	h.camera_rig.rotation=Vector3(-.18,0,0)
@@ -34,7 +37,7 @@ func run():
 	Input.action_press("dash")
 	await frames(3)
 	Input.action_release("dash")
-	check(h.dash_left==0 and h.dash_cd>0,"bloqueia na recarga")
+	check(h.dash_left>0 and h.stamina<80,"nova esquiva sem recarga")
 	await frames(116)
 	Input.action_press("forward")
 	Input.action_press("dash")
@@ -52,7 +55,6 @@ func run():
 	await shot(173)
 	await frames(25)
 	check(h.is_on_floor() and absf(h.position.x+4.2)<.05,"pouso")
-	h.dash_cd=0.
 	h.camera_rig.rotation.y=PI/2
 	Input.action_press("right")
 	Input.action_press("dash")
@@ -65,10 +67,14 @@ func run():
 	var path="user://expire_test_"+str(Time.get_ticks_usec())+".cfg"
 	s.save_path=path
 	a.set_physics_process(false)
-	a.enemies[0].body.take_damage(999)
+	var first=a.enemies[0]
+	first.body.take_damage(999)
+	await first.anim.animation_finished
 	check(a.drops.size()==1 and s.loot[0].remaining==60.,"60 s por esfera")
 	a._physics_process(20.)
-	a.enemies[0].body.take_damage(999)
+	var second=a.enemies[0]
+	second.body.take_damage(999)
+	await second.anim.animation_finished
 	var cfg=ConfigFile.new()
 	cfg.load(path)
 	check(cfg.get_value("book","loot")[0].remaining==40.,"salva tempo restante")

@@ -32,12 +32,15 @@ func run():
 	var world=load("res://world.tscn").instantiate()
 	world.get_node("Arena").free()
 	# Cenário isolado para medir as magias originais sem os drops do núcleo.
-	world.get_node("Core").free()
 	world.get_node("Hero").position=Vector3.ZERO
 	root.add_child(world)
 	current_scene=world
 	var hero=world.get_node("Hero")
 	var s=hero.spells
+	# Fixture estável para a contagem exata de impactos das magias legadas.
+	for i in 5:
+		s.codes.append(i)
+		s.set_slot(i,i)
 	var rig=hero.camera_rig
 	hero.set_process_input(false)
 	await wait_frames(8)
@@ -114,8 +117,3 @@ func run():
 		check(is_equal_approx(rig.rotation.x,0.55),"limite superior")
 	print("Falhas ",fails)
 	quit(fails)
-
-
-
-
-

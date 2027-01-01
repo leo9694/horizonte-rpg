@@ -27,6 +27,9 @@ func run():
 	root.add_child(w)
 	current_scene=w
 	var arena=w.get_node("Arena")
+	for ally in arena.allies:
+		ally.set_physics_process(false)
+		ally.position=Vector3(80,0,-80)
 	var hero=arena.hero
 	var s=hero.spells
 	var e=arena.enemies[0]
@@ -58,29 +61,29 @@ func run():
 	print("PV ",hero.body.hp," ataques ",e.casts)
 	check(e.casts[0]>=1 and e.casts[1]>=1,"duas magias")
 	check(hero.body.hp<hero.body.max_hp,"dano ao herói")
-	check(w.get_node("Core").progress==0,"núcleo protegido")
+	check(not w.has_node("Core"),"centro sem núcleo")
 	e.body.apply_status(dna.make_status("gelo",5),hero.position)
 	var frozen=e.position
 	await frames(22)
 	check(e.position.distance_to(frozen)<.1 and e.cast_index<0,"congelado")
 	await shot(152)
 	e.body.take_damage(1000)
-	await frames(3)
+	await frames(245)
+	check(arena.drops.is_empty() and s.loot.is_empty(),"sem magia durante a queda")
+	await frames(24)
 	check(arena.drops.size()==1 and s.loot[0].code in codes,"drop único")
 	var code=s.loot[0].code
-	hero.position=s.loot[0].position+Vector3(0,0,1.8)
+	hero.position=s.loot[0].position+Vector3(0,0,.7)
 	await frames(3)
 	await shot(153)
-	key(KEY_E)
 	check(s.loot.is_empty() and s.codes.back()==code and dna.decode(code).code==code,"coleta por DNA")
 	hero.body.take_damage(9999)
-	check(hero.body.hp==0 and not hero.visible,"derrota")
-	await frames(190)
+	check(hero.body.hp==0 and hero.visible and hero.player.current_animation=="death/Dying","derrota")
+	await frames(350)
+	check(not hero.visible and hero.body.hp==0,"aguarda os seis segundos")
+	await frames(15)
 	check(hero.body.hp==hero.body.max_hp and hero.visible and hero.body.shield>0,"retorno")
 	if not visual:
-		await frames(1270)
-		check(arena.enemies.size()==8,"reposição do inimigo")
+		check(arena.enemies.size()==3,"reposição do inimigo")
 	print("Falhas ",fails)
 	quit(fails)
-
-

@@ -13,6 +13,9 @@ func run():
 	current_scene=w
 	var hero=w.get_node("Hero")
 	var arena=w.get_node("Arena")
+	for ally in arena.allies:
+		ally.set_physics_process(false)
+		ally.position=Vector3(80,0,-80)
 	var e=arena.enemies[0]
 	for other in arena.enemies:
 		if other!=e:other.set_physics_process(false)

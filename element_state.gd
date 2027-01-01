@@ -1,7 +1,7 @@
 extends Node3D
 
 const V=preload("res://vfx/visuals.gd")
-const COLORS={"fogo":"ff6526","lava":"ff481b","meteoro":"ff9944","gelo":"83eaff","granizo":"a6cfff","neve":"edfaff","lama":"b06d32","cinza":"ad9c91","água":"20bbff","pulso":"43fdbe","luz":"ffed77","plasma":"fc70ff","choque":"bc87ff","terra":"e69856"}
+const COLORS={"vigor":"ffe67b","maldição":"c7c9cc","corrupção":"9c9fa3","fogo":"ff6526","lava":"ff481b","meteoro":"ff9944","gelo":"83eaff","granizo":"a6cfff","neve":"edfaff","lama":"b06d32","cinza":"ad9c91","água":"20bbff","pulso":"43fdbe","luz":"ffed77","plasma":"fc70ff","choque":"bc87ff","terra":"e69856"}
 var drift:=Vector3.ZERO
 var active:Dictionary={}
 var speed_factor:=1.
@@ -11,6 +11,9 @@ var emission:=Color.BLACK
 
 func hurt(_amount:int):
 	pass
+
+func periodic_damage(state:Dictionary):
+	hurt(state.value)
 
 func clear_effects():
 	for state in active.values():
@@ -49,6 +52,10 @@ func apply_status(spec:Dictionary,source:Vector3):
 			disc.scale=Vector3.ONE*2.25
 			for i in 3:
 				V.glyph(fx,V.RING,Vector3.DOWN*(.69+i*.16),1.35+i*.21,color,true,1.,.22)
+		"corrupção","maldição":
+			for side in [-1,1]:
+				V.black_flame(fx,Vector3(.32*side,-.69,0),.66,1.23,0.,0.,side*.35)
+			if element=="maldição":V.glyph(fx,V.SEAL,Vector3.ZERO,1.26,color,false,1.35)
 		"fogo","lava","meteoro":
 			for i in 3:
 				V.glyph(fx,V.FIRE,Vector3((i-1)*.24,-.18+sin(i*3.)*.2,0),.84,color,false,2.+i,.16,.88)
@@ -59,7 +66,7 @@ func apply_status(spec:Dictionary,source:Vector3):
 				r.position=-direction.normalized()*.22*i
 				r.quaternion=Quaternion(Vector3.BACK,direction.normalized())
 			V.motes(self,Vector3.ZERO,color,1,44,1.75,.46)
-		"luz","plasma":
+		"luz","plasma","vigor":
 			V.glyph(fx,V.SEAL,Vector3.ZERO,1.64,color,false,1.35)
 			V.glyph(fx,V.STAR,Vector3.ZERO,1.,color,false,-1.)
 		"choque":
@@ -76,7 +83,7 @@ func recalculate():
 			"gelo","granizo":
 				speed_factor=0.
 				exposure=maxf(exposure,v)
-			"luz": exposure=maxf(exposure,v)
+			"luz","maldição": exposure=maxf(exposure,v)
 			"plasma":
 				exposure=maxf(exposure,v)
 				speed_factor=minf(speed_factor,.8)
@@ -97,11 +104,11 @@ func advance_effects(delta:float) -> bool:
 		state.left-=dt
 		state.phase+=dt
 		var tint:Color=state.color
-		if k in ["fogo","lava","meteoro"]:
+		if k in ["fogo","lava","meteoro","corrupção"]:
 			state.tick-=dt
 			if state.tick<.00001:
 				state.tick+=.5
-				hurt(state.value)
+				periodic_damage(state)
 				V.motes(self,Vector3.ZERO,tint,1,16,.84,.39)
 		elif k in ["água","pulso"]:
 			pushed=true

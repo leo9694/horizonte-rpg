@@ -2,8 +2,10 @@ extends Node3D
 const DNA=preload("res://skill_dna.gd")
 const V=preload("res://vfx/visuals.gd")
 const ENEMY=preload("res://enemy.tscn")
-const SPAWNS=[Vector3(-4,0,-6),Vector3(10,0,-8),Vector3(-18,0,6),Vector3(6,0,25),
-	Vector3(-10,0,-27),Vector3(28,0,10),Vector3(-33,0,-18),Vector3(32,0,-30)]
+const SPAWNS=[Vector3(-4,0,-6),Vector3(4.8,0,-6),Vector3(2.25,0,-11)]
+const ALLY_SPAWNS=[Vector3(-3.8,0,3),Vector3(3.8,0,3)]
+const RESPAWN_SECONDS:=6.
+var allies:=[]
 var started:=false
 var rng:=RandomNumberGenerator.new()
 var drops:=[]
@@ -15,27 +17,38 @@ var spawn_at:Vector3
 func _ready():
 	rng.randomize()
 	spawn_at=hero.position
+	started=spells.arena_match
+	# Resgata apenas recompensas já geradas pelo antigo núcleo em saves anteriores.
+	if not spells.unclaimed.is_empty():
+		for code in spells.unclaimed:
+			if code not in spells.codes:spells.codes.append(code)
+		spells.unclaimed.clear()
+		spells.schedule_save()
 	for i in SPAWNS.size(): spawn_enemy(i)
+	for i in ALLY_SPAWNS.size(): spawn_enemy(i,true)
 	for item in spells.loot: show_drop(item)
 
-func spawn_enemy(i:int):
+func spawn_enemy(i:int,allied:=false):
 	var enemy=ENEMY.instantiate()
 	enemy.arena=self
 	enemy.number=i+1
-	enemy.position=SPAWNS[i]
+	enemy.allied=allied
+	enemy.position=ALLY_SPAWNS[i] if allied else SPAWNS[i]
 	while enemy.skills.size()<2:
-		var hybrid:=rng.randi_range(0,4)==0
-		var gene:=DNA.decode(DNA.roll_code(rng,hybrid))
+		var gene:=DNA.decode(DNA.roll_drop(rng))
 		if not enemy.skills.is_empty() and gene.base==enemy.skills[0].base: continue
 		if gene.code in spells.codes: continue
 		enemy.skills.append(gene)
 	add_child(enemy)
-	enemies.append(enemy)
+	if not allied:enemy.body.player_hit.connect(spells.bar.damage_number.bind(enemy))
+	if allied:allies.append(enemy)
+	else:enemies.append(enemy)
 	return enemy
 
 func _physics_process(delta):
 	if not started and (Vector2(hero.velocity.x,hero.velocity.z).length_squared()>.05 or spells.casting): started=true
-	var expired:=false
+	var collected:=0
+	var loot_changed:=false
 	for i in range(drops.size()-1,-1,-1):
 		var item=drops[i]
 		item.entry.remaining-=delta
@@ -43,32 +56,64 @@ func _physics_process(delta):
 			spells.loot.erase(item.entry)
 			item.node.queue_free()
 			drops.remove_at(i)
-			expired=true
+			loot_changed=true
 			continue
-		var close:bool=hero.position.distance_to(item.node.position)<3.2
-		item.label.text=("[E]  " if close else "")+item.name
+		if hero.can_pick_up(item.node.global_position):
+			if item.entry.code not in spells.codes:
+				spells.codes.append(item.entry.code)
+				collected+=1
+				spells.bar.notice=item.name+"    •    Tab para equipar"
+				spells.bar.notice_time=3.
+			spells.loot.erase(item.entry)
+			item.node.queue_free()
+			drops.remove_at(i)
+			loot_changed=true
+			continue
+		item.label.text=item.name
 		if item.entry.remaining<=10.: item.label.text+="  ·  %d s"%ceili(item.entry.remaining)
 		item.orb.position.y=.64+.09*sin(Time.get_ticks_msec()*.003)
-	if expired: spells.save_book()
+	if loot_changed: spells.save_book()
+	if collected>1:spells.bar.notify_loot(collected)
 	if hero.body.hp<=0:
 		hero.respawn_in-=delta
 		if hero.respawn_in<=0.:
 			hero.position=spawn_at
+			hero.camera_rig.rotation.x=hero.previous_pitch
+			hero.reset_physics_interpolation()
 			hero.body.revive()
+			hero.collision_layer=1
+			hero.collision_mask=3
+			hero.player.play("move/Idle",0.)
+			hero.player.advance(0.)
 			hero.visible=true
 			hero.velocity=Vector3.ZERO
-			started=false
+
 
 func defeat(enemy):
-	enemies.erase(enemy)
+	var team=allies if enemy.allied else enemies
+	if not team.has(enemy):return
+	team.erase(enemy)
+	if not enemy.allied and hero.pad.target==enemy:
+		hero.pad.lock_nearest(hero)
+	get_tree().create_timer(RESPAWN_SECONDS,false,true).timeout.connect(spawn_enemy.bind(enemy.number-1,enemy.allied))
+	if enemy.allied:
+		V.motes(self,enemy.position+Vector3.UP,Color("68cfff"),1,44,1.8,.62)
+		return
 	var entry={"code":enemy.skills[rng.randi_range(0,1)].code,"position":enemy.global_position}
 	entry.position.y=0.
+	enemy.anim.animation_finished.connect(_drop_after_death.bind(entry,enemy.rig),CONNECT_ONE_SHOT)
+
+func _drop_after_death(clip:StringName,entry:Dictionary,rig:Skeleton3D):
+	if clip!=&"death/Dying":
+		if not preload("res://death_animation.gd").FALLS.has_animation(String(clip).get_file()):return
+		var hips=rig.find_bone("pelvis")
+		if hips>=0:
+			entry.position=rig.to_global(rig.get_bone_global_pose(hips).origin)
+			entry.position.y=0.
 	spells.loot.append(entry)
 	show_drop(entry)
 	spells.save_book()
 	V.motes(self,entry.position+Vector3.UP,Color("ff9567"),1,44,1.8,.62)
-	var index:int=enemy.number-1
-	get_tree().create_timer(24.,false).timeout.connect(spawn_enemy.bind(index))
 
 func show_drop(entry):
 	entry.remaining=entry.get("remaining",60.)
@@ -80,6 +125,7 @@ func show_drop(entry):
 	var orb=V.glyph(node,V.STAR,Vector3.UP*.64,.96,g.color,false,1.4,0.,1.,.55)
 	var pillar=V.glyph(node,V.FLAME,Vector3.UP*.54,.84,g.color,false,1.6,.12,.86,.3)
 	pillar.scale.y=1.18
+	if g.base==DNA.DARK:V.black_flame(node,Vector3.UP*.37,.95,1.46)
 	var label:=Label3D.new()
 	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size=.0038
@@ -92,28 +138,23 @@ func show_drop(entry):
 	node.add_child(label)
 	drops.append({"node":node,"label":label,"orb":orb,"name":g.name,"entry":entry})
 
-func _unhandled_key_input(event):
-	if not event.pressed or event.echo or event.keycode!=KEY_E or spells.bar.opened or hero.body.hp<=0:return
-	var collected:=false
-	for item in drops.duplicate():
-		if hero.position.distance_to(item.node.position)>=3.2: continue
-		collected=true
-		if not item.entry.code in spells.codes: spells.codes.append(item.entry.code)
-		spells.loot.erase(item.entry)
-		item.node.queue_free()
-		drops.erase(item)
-		spells.bar.notice=item.name+"    •    Tab para equipar"
-		spells.bar.notice_time=3.
-	if collected:
-		spells.save_book()
-		get_viewport().set_input_as_handled()
-
 func player_defeated():
-	hero.respawn_in=3.
-	hero.visible=false
-	hero.spells.interrupt()
-	for attack in get_tree().get_nodes_in_group("hostile_spells"): attack.queue_free()
-	for enemy in enemies: enemy.retreat()
+	hero.respawn_in=RESPAWN_SECONDS
+	hero.player.animation_finished.connect(func(_clip):hero.hide(),CONNECT_ONE_SHOT)
 
-
-
+# Distribui os duelos no início e permite que uma IA ajude outra após um abate.
+func choose_target(bot):
+	var rivals=enemies if bot.allied else allies+[hero]
+	var team=allies if bot.allied else enemies
+	var chosen=null
+	var best=INF
+	for rival in rivals:
+		if not is_instance_valid(rival) or rival.body.hp<=0 or rival.body.shield>0:continue
+		var cost=bot.global_position.distance_to(rival.global_position)
+		if bot.opponent==rival:cost-=3.
+		for mate in team:
+			if mate!=bot and mate.opponent==rival:cost+=9.
+		if cost<best:
+			best=cost
+			chosen=rival
+	return chosen

@@ -36,7 +36,10 @@ func run():
 	root.add_child(w)
 	current_scene=w
 	var s=w.get_node("Hero/Spells")
-	var c=w.get_node("Core")
+	# Gerador de recompensas legado, apenas para este teste.
+	var c=preload("res://core.gd").new()
+	c.position=Vector3(0,1.15,0)
+	w.add_child(c)
 	var bar=s.bar
 	c.rng.seed=542
 	for i in 10: await physics_frame
@@ -50,20 +53,32 @@ func run():
 	check(c.pending.size()==3 and c.progress==20,"120")
 	for i in 25: await physics_frame
 	await shot(120)
-	key(KEY_E)
-	check(s.codes.size()==9 and c.pending.size()==0,"coleta E")
+	w.get_node("Hero").position.z=1.65
+	for i in 2:await physics_frame
+	w.get_node("Hero").position.z=5.5
+	check(s.codes.size()==9 and c.pending.size()==0,"coleta automática")
 	key(KEY_ESCAPE)
-	click(Vector2(370,668))
+	click(bar.slot_rect(0).get_center())
 	check(bar.opened and bar.selected==0,"descrição por clique")
 	await shot(121)
-	check(bar.page==1,"segunda página")
-	click(bar.origin()+Vector2(45,449))
-	click(bar.origin()+Vector2(143,83))
+	check(bar.page==0,"primeira página")
+	click(bar.tile(0).get_center())
+	key(KEY_H)
+	check(bar.history,"história")
+	key(KEY_H)
+	key(KEY_F)
+	check(bar.selected in s.favorites,"favoritar")
+	click(bar.category_rect(bar.Tab.FAVORITES).get_center())
+	check(bar.listing.size()==1 and bar.listing[0]==s.codes.back(),"filtro favoritas")
+	click(Vector2(90,145))
 	var chosen=bar.selected
 	var g=s.DNA.decode(chosen)
 	check(chosen==s.codes.back() and (g.has("form") or g.extra!=g.base),"DNA válido")
 	await shot(122)
-	click(bar.origin()+Vector2(380,433))
+	click(Vector2(850,635))
+	check(bar.choosing,"escolha da tecla")
+	click(bar.equipped_rect(0).get_center())
+	click(Vector2(850,635))
 	check(s.equipped[0]==chosen,"equipar")
 	key(KEY_TAB)
 	check(not bar.opened,"voltar")
@@ -73,7 +88,9 @@ func run():
 	s.codes.assign([0,1,2,3,4])
 	s.unclaimed.clear()
 	s.equipped.assign([0,1,2,3,4])
+	s.favorites.clear()
 	s.load_book()
+	check(chosen in s.favorites,"favorito salvo")
 	check(s.equipped[0]==chosen and s.codes.size()==9 and s.unclaimed.size()==1 and s.saved_progress==20,"save")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(s.save_path))
 	s.save_path=""
@@ -115,7 +132,3 @@ func run():
 	for f in 220: await physics_frame
 	print("Falhas ",fails)
 	quit(fails)
-
-
-
-

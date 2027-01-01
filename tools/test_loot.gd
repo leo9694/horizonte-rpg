@@ -14,12 +14,17 @@ func run():
 	current_scene=w
 	var hero=w.get_node("Hero")
 	var arena=w.get_node("Arena")
+	for ally in arena.allies:
+		ally.set_physics_process(false)
+		ally.position=Vector3(80,0,-80)
 	var s=hero.spells
 	s.save_path=path
 	hero.set_process_input(false)
 	await steps(10)
 	check(not arena.started,"aguarda movimento")
 	var foe=arena.enemies[0]
+	for rival in arena.enemies:
+		if rival!=foe:rival.set_physics_process(false)
 	var options=[foe.skills[0].code,foe.skills[1].code]
 	hero.camera_rig.rotation.y=.34
 	check(s.aim_point().distance_to(foe.body.global_position)<.05,"mira no Y Bot")
@@ -30,7 +35,12 @@ func run():
 	await steps(130)
 	Input.action_release("spell_3")
 	await steps(15)
-	check(arena.drops.size()==1 and not is_instance_valid(foe),"abate com feixe 4x")
+	check(arena.drops.is_empty() and s.loot.is_empty() and foe.body.hp==0 and foe.anim.current_animation=="death/Backward","abate com feixe 4x")
+	foe.anim.speed_scale=.5
+	await steps(270)
+	check(arena.drops.is_empty() and s.loot.is_empty(),"sem drop antes do fim da animação lenta")
+	await foe.anim.animation_finished
+	check(arena.drops.size()==1 and s.loot.size()==1 and s.loot[0].remaining==60.,"drop único no fim do clipe")
 	if arena.drops.is_empty():
 		quit(1)
 		return
@@ -47,15 +57,14 @@ func run():
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/rpg154.png")
-	var event=InputEventKey.new()
-	event.keycode=KEY_E
-	event.pressed=true
-	root.push_input(event,true)
-
+	check(not w.has_node("Core"),"arena sem cristal")
+	check(arena.drops.size()==1,"fora do raio de coleta")
+	hero.position=entry.position
+	await steps(4)
 	s.load_book()
 
 	check(s.codes.back()==entry.code and s.codes.count(entry.code)==1 and s.loot.is_empty(),"coleta salva sem duplicação")
-	check(s.unclaimed.size()==4,"recompensas do núcleo separadas")
+	check(s.unclaimed.is_empty(),"sem recompensa do núcleo")
 	s.set_slot(0,entry.code)
 	check(s.slots[0]==s.DNA.decode(entry.code),"atributos equipados")
 	s.save_path=""
@@ -63,6 +72,3 @@ func run():
 	await steps(50)
 	print("Falhas ",fails)
 	quit(fails)
-
-
-

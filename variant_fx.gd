@@ -1,6 +1,9 @@
 extends Node3D
+const PROJECTILE_SCALE=preload("res://skill_dna.gd").PROJECTILE_SCALE
 
 const V=preload("res://vfx/visuals.gd")
+const P=preload("res://attack_pattern.gd")
+const BODY=preload("res://combat_body.gd")
 const ELEMENT=preload("res://vfx/element.gdshader")
 var g:Dictionary
 var target_group:="magic_targets"
@@ -34,29 +37,60 @@ func fire(gene:Dictionary,origin:Vector3,start:Vector3,point:Vector3,power:int):
 		shard.rings=0
 		geometry=shard
 	var count:=1 if g.base==2 else power
-	for i in count:
-		if i>0: await get_tree().create_timer([.074,.074,0.,.137,.18][g.base],false,true).timeout
-		var last:=i==count-1
-		var pos:=point
-		var dir:=start.direction_to(point)
-		match g.base:
-			0,1:
-				var offset:=Vector3.ZERO
-				if i>0 and not last: offset=(dir.cross(Vector3.UP)*cos(i*2.4)+Vector3.UP*sin(i*2.4))*.38
-				projectile(start+offset,point,last,power)
-			2:
-				beam(start,point,power)
-			3:
-				if not last: pos+=Vector3(cos(i*2.4),0,sin(i*2.4))*g.radius*.52
-				fall(Vector3(pos.x,.06,pos.z),last)
-			4:
-				impact(Vector3(origin.x,.06,origin.z),last,g.radius)
+	if g.has("pattern"):
+		if g.pattern!=0:count=3 if g.base==2 else maxi(3,power)
+		await volley(origin,start,point,power,count)
+	else:
+		for i in count:
+			if i>0: await get_tree().create_timer([.074,.074,0.,.137,.18][g.base],false,true).timeout
+			var last:=i==count-1
+			var pos:=point
+			var dir:=start.direction_to(point)
+			match g.base:
+				0,1:
+					var offset:=Vector3.ZERO
+					if i>0 and not last: offset=(dir.cross(Vector3.UP)*cos(i*2.4)+Vector3.UP*sin(i*2.4))*.38
+					projectile(start+offset,point,last,power)
+				2:
+					beam(start,point,power)
+				3:
+					if not last: pos+=Vector3(cos(i*2.4),0,sin(i*2.4))*g.radius*.52
+					fall(Vector3(pos.x,.06,pos.z),last)
+				4:
+					impact(Vector3(origin.x,.06,origin.z),last,g.radius)
 	# Mantém o emissor vivo até o último projétil, a zona e a dissipação terminarem.
-	var flight:float=24./g.velocity if g.base<2 else .42
+	var flight:float=24./(g.velocity*PROJECTILE_SCALE) if g.base<2 else .42
 	await get_tree().create_timer(flight+g.interval*g.repeats+1.1).timeout
 	queue_free()
 
-func projectile(start:Vector3,point:Vector3,last:bool,power:int):
+func volley(origin:Vector3,start:Vector3,point:Vector3,power:int,count:int):
+	var dir=start.direction_to(point)
+	var forward=dir.slide(Vector3.UP).normalized()
+	if forward.is_zero_approx():forward=Vector3.FORWARD
+	var right=forward.cross(Vector3.UP)
+	var total:int=g.damage*power*(3 if g.pattern!=0 else 1)
+	for i in count:
+		var wait=P.delay(g,i,count)
+		if wait>0.:await get_tree().create_timer(wait,false,true).timeout
+		var last=i==count-1
+		var lane=P.lane_at(i,count) if g.pattern!=0 else 0.
+		var amount=roundi(total*float(i+1)/count)-roundi(total*float(i)/count)
+		var radius:float=g.radius*P.radius_scale(g,i,count)
+		match g.base:
+			0,1:
+				var aim=point
+				if g.pattern==1:aim=start+dir.rotated(Vector3.UP,lane*g.spread*.16)*start.distance_to(point)
+				projectile(start,aim,last,power,amount,lane if g.pattern==2 else 0.)
+			2:
+				var from=start
+				var aim=point
+				if g.pattern==1:aim=start+dir.rotated(Vector3.UP,(i-1)*g.spread*.18)*start.distance_to(point)
+				if g.pattern==2:from+=right*lane*g.spread*1.9
+				beam(from,aim,power,amount,last,radius)
+			3:fall(P.zone_center(g,origin,point,i,count),last,amount,radius)
+			4:impact(P.zone_center(g,origin,point,i,count),last,radius,amount)
+
+func projectile(start:Vector3,point:Vector3,last:bool,power:int,amount:=-1,lane:=0.):
 	var dir:=start.direction_to(point)
 	var ball:=Node3D.new()
 	add_child(ball)
@@ -92,23 +126,28 @@ func projectile(start:Vector3,point:Vector3,last:bool,power:int):
 	while traveled<limit-.001:
 		await get_tree().physics_frame
 		var prev:=ball.position
-		traveled=minf(limit,traveled+get_physics_process_delta_time()*g.velocity)
+		traveled=minf(limit,traveled+get_physics_process_delta_time()*g.velocity*PROJECTILE_SCALE)
 		ball.position=start+dir*traveled
+		if g.has("pattern"):
+			var length=clampf(start.distance_to(point),.01,limit)
+			ball.position+=P.offset(g,dir,traveled/length,length,lane)
+			var tangent=prev.direction_to(ball.position)
+			if not tangent.is_zero_approx():trail.quaternion=Quaternion(dir,tangent)
 		trail.scale=Vector3.ONE*clampf(traveled*.55,.02,1.)
 		var collisions=targets(prev,ball.position,.49)
 		if not collisions.is_empty():
 			var target_pos:Vector3=collisions[0].global_position
-			ball.position=start+dir*clampf((target_pos-start).dot(dir),0.,limit)
+			ball.position=Geometry3D.get_closest_point_to_segment(target_pos,prev,ball.position)
 			break
 	var p:=ball.position
 	ball.queue_free()
-	impact(p,last,g.radius*(sqrt(float(power)) if last else .74))
+	impact(p,last,g.radius*(sqrt(float(power)) if last else .74),amount)
 
-func beam(start:Vector3,point:Vector3,power:int):
+func beam(start:Vector3,point:Vector3,power:int,amount:=-1,last:=true,radius:=-1.):
 	var axis:=start.direction_to(point)
 	var end:=start+axis*24.
 	if end.y<0.: end=start+axis*((start.y-.03)/-axis.y)
-	var width:float=g.radius*sqrt(float(power))
+	var width:float=(g.radius if radius<0. else radius)*sqrt(float(power))
 	var right:=axis.cross(Vector3.UP).normalized()
 	var up:=axis.cross(right)
 	var paths:=[]
@@ -138,10 +177,10 @@ func beam(start:Vector3,point:Vector3,power:int):
 	else:
 		V.fade(V.glyph(self,V.ARC,point,3.,g.color,false,1.4,.11),.46,1.3)
 	V.motes(self,point,g.color,1,42,width,.45)
-	var struck=deal(start,end,width,g.damage*power)
-	special(start,end,struck)
+	var struck=deal(start,end,width,g.damage*power if amount<0 else amount)
+	if last:special(start,end,struck)
 
-func fall(at:Vector3,last:bool):
+func fall(at:Vector3,last:bool,amount:=-1,radius:=-1.):
 	if g.form==11:
 		var paths:=[]
 		for i in 3:
@@ -162,17 +201,17 @@ func fall(at:Vector3,last:bool):
 				var offset:Vector3=Vector3(cos(i*2.4),0,sin(i*2.4))*g.radius*.75*i/g.facets
 				var tip=make_piece(swarm,offset,Vector3(.35,.82,.35))
 				tip.rotation.z=PI
-		V.fade(V.glyph(self,V.RING,at,2.25*g.radius,g.color,true),.45,.92)
+		V.fade(V.glyph(self,V.RING,at,2.25*g.radius,g.color,true),.45/PROJECTILE_SCALE,.92)
 		var tw=swarm.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-		tw.tween_property(swarm,"position",at,.31).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(swarm,"position",at,.31/PROJECTILE_SCALE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		await tw.finished
 		swarm.queue_free()
-	impact(at,last,g.radius)
+	impact(at,last,g.radius if radius<0. else radius,amount)
 
-func impact(at:Vector3,last:bool,radius:float):
+func impact(at:Vector3,last:bool,radius:float,amount:=-1):
 	var ground:=Vector3(at.x,.06,at.z)
 	var center:=ground+Vector3.UP if g.base>=3 else at
-	var struck=deal(center,center,radius,g.damage)
+	var struck=deal(center,center,radius,g.damage if amount<0 else amount)
 	V.motes(self,at,g.color,1,36 if last else 18,radius,.49)
 	V.fade(V.glyph(self,V.WAVE,ground,.55,g.color,true,.45,.1),.49,4.2*radius)
 	if g.base==4:
@@ -200,22 +239,41 @@ func impact(at:Vector3,last:bool,radius:float):
 		V.flash(self,center,g.color,3.,1.3,.24)
 		special(center,center,struck)
 
-func targets(a:Vector3,b:Vector3,radius:float) -> Array:
+func targets(a:Vector3,b:Vector3,radius:float,can_reward:=true) -> Array:
 	var result:=[]
 	for target in get_tree().get_nodes_in_group(target_group):
+		if target is BODY and target.evading:
+			if can_reward and target.shield<=0.:
+				target.evaded_attack.emit(a,b,radius)
+			continue
 		var p:Vector3=target.global_position
 		var near:=a if a==b else Geometry3D.get_closest_point_to_segment(p,a,b)
 		if p.distance_to(near)<=radius: result.append(target)
 	return result
 
-func deal(a:Vector3,b:Vector3,radius:float,amount:int) -> Array:
-	var list=targets(a,b,radius)
+func hit_target(target,amount:int,direction:=Vector3.ZERO):
+	if target is BODY:
+		if g.get("hit_mode")==0 and target.hp<target.max_hp*.4:amount=roundi(amount*1.35)
+		target.take_damage(amount,target_group=="magic_targets",direction)
+	else:target.take_damage(amount)
+
+func deal(a:Vector3,b:Vector3,radius:float,amount:int,can_reward:=true) -> Array:
+	var list=targets(a,b,radius,can_reward)
 	for target in list:
-		target.take_damage(amount)
-		apply_element(target)
+		var direction=target.incoming(a,origin_point,b-a) if target is BODY else Vector3.ZERO
+		hit_target(target,amount,direction)
+		apply_element(target,direction)
 	return list
 
+func aftershock(a:Vector3,b:Vector3):
+	var radius=g.radius*1.25
+	await get_tree().create_timer(.32,false,true).timeout
+	deal(a,b,radius,maxi(1,roundi(g.damage*.24)),false)
+	if a==b:V.fade(V.glyph(self,V.RING,Vector3(a.x,.1,a.z),.72,g.color,true),.32,2.8*radius)
+	else:V.fade(V.ribbon(self,[[PackedVector3Array([a,b]),radius*.24]],g.accent,"beam"),.33,1.)
+
 func special(a:Vector3,b:Vector3,struck:Array):
+	if g.get("hit_mode")==1:aftershock(a,b)
 	var floor_pos:=Vector3(a.x,.07,a.z)
 	match g.trait_id:
 		"pool":
@@ -224,15 +282,18 @@ func special(a:Vector3,b:Vector3,struck:Array):
 			pool.scale=Vector3.ONE*g.zone*2.
 			for i in g.repeats:
 				await get_tree().create_timer(g.interval,false,true).timeout
-				deal(floor_pos,floor_pos+Vector3.UP*2.,g.zone,g.secondary)
+				deal(floor_pos,floor_pos+Vector3.UP*2.,g.zone,g.secondary,false)
 				V.fade(V.glyph(self,V.RING,floor_pos,.5,g.accent,true),.36,4.*g.zone)
 			V.fade(pool,.41,1.)
 		"burn":
+			var directions={}
+			for target in struck:
+				if target is BODY:directions[target]=target.incoming(a,origin_point,b-a)
 			for i in g.repeats:
 				await get_tree().create_timer(g.interval,false,true).timeout
 				for target in struck:
 					if is_instance_valid(target):
-						target.take_damage(g.secondary)
+						hit_target(target,g.secondary,directions.get(target,Vector3.ZERO))
 						V.fade(V.glyph(self,V.FLAME,target.global_position,.91,g.color,false,2.,.13),.37,1.5,1.,.5)
 		"burst","echo":
 			if g.trait_id=="echo": await get_tree().create_timer(g.interval,false,true).timeout
@@ -251,20 +312,22 @@ func special(a:Vector3,b:Vector3,struck:Array):
 			var limit:float=g.zone
 			for target in get_tree().get_nodes_in_group(target_group):
 				if target in struck: continue
+				if target is BODY and target.evading:continue
 				var d:=source.distance_to(target.global_position)
 				if d<=limit:
 					best=target
 					limit=d
 			if best:
-				best.take_damage(g.secondary)
-				apply_element(best)
+				var direction=best.incoming(source,origin_point) if best is BODY else Vector3.ZERO
+				hit_target(best,g.secondary,direction)
+				apply_element(best,direction)
 				V.fade(V.ribbon(self,[[PackedVector3Array([source,best.global_position]),.13]],g.accent,"bolt"),.43,1.)
 
 
 
 
-func apply_element(target):
+func apply_element(target,direction:Vector3):
 	if target.has_method("apply_status") and not affected.has(target):
 		affected[target]=true
-		target.apply_status(g.status,origin_point)
-
+		if target is BODY:target.apply_status(g.status,origin_point,target_group=="magic_targets",direction)
+		else:target.apply_status(g.status,origin_point)

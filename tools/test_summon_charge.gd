@@ -20,6 +20,9 @@ func run():
 	current_scene=w
 	var h=w.get_node("Hero")
 	var a=w.get_node("Arena")
+	for ally in a.allies:
+		ally.set_physics_process(false)
+		ally.position=Vector3(80,0,-80)
 	for e in a.enemies:e.set_physics_process(false)
 	h.position=Vector3(0,0,60)
 	h.camera_rig.rotation=Vector3(-.32,0,0)

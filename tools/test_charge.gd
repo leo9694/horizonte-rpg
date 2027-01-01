@@ -24,7 +24,6 @@ func run():
 	world.get_node("Arena").free()
 	world.get_node("Hero/Spells").reduced_effects=OS.get_cmdline_user_args().has("--light")
 	# Cenário isolado para medir as magias originais sem os drops do núcleo.
-	world.get_node("Core").free()
 	world.get_node("Hero").position=Vector3.ZERO
 	root.add_child(world)
 	current_scene=world
@@ -34,6 +33,10 @@ func run():
 	hero.wants_mouse=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	var s=hero.spells
+	# O grimório sorteia as iniciais. Este teste usa as cinco originais.
+	for i in 5:
+		if i not in s.codes:s.codes.append(i)
+		s.set_slot(i,i)
 	var target=Dummy.new()
 	world.add_child(target)
 	target.add_to_group("magic_targets")
@@ -76,6 +79,3 @@ func run():
 			print(id+1," x",count," hits ",target.hits," damage ",target.total)
 	print("Falhas ",failures)
 	quit(failures)
-
-
-
