@@ -122,15 +122,21 @@ func _input(event):
 		var movement: Vector2 = event.screen_relative
 		if movement.is_zero_approx():
 			movement = event.relative
-		camera_rig.rotation.y = wrapf(camera_rig.rotation.y-movement.x*sensitivity,-PI,PI)
-		camera_rig.rotation.x = clampf(camera_rig.rotation.x-movement.y*sensitivity,-1.2,0.55)
+		pending_mouse += movement
 
+var pending_mouse := Vector2.ZERO
 @export var camera_shake := true
 var shake_amount := 0.0
 func shake(amount:float):
 	if camera_shake: shake_amount = maxf(amount,shake_amount)
 
-func _process(delta):
+# Atualize a câmera no mesmo passo que o corpo interpolado.
+func _update_camera(delta):
+	if not pending_mouse.is_zero_approx():
+		if not pad.has_target() and not spells.bar.opened:
+			camera_rig.rotation.y = wrapf(camera_rig.rotation.y-pending_mouse.x*sensitivity,-PI,PI)
+			camera_rig.rotation.x = clampf(camera_rig.rotation.x-pending_mouse.y*sensitivity,-1.2,0.55)
+		pending_mouse=Vector2.ZERO
 	if body.hp>0 and not spells.bar.opened:pad.camera_step(self,delta)
 	elif body.hp<=0:camera_rig.rotation.x=lerpf(camera_rig.rotation.x,-.24,1.-exp(-5.*delta))
 	shake_amount = maxf(0.,shake_amount-delta*.26)
@@ -259,6 +265,7 @@ func _die():
 	if arena: arena.player_defeated()
 
 func _physics_process(delta):
+	_update_camera(delta)
 	body.tick(delta)
 	if body.hp<=0:return
 	if not spells.bar.opened:pad.lock_step(self)
