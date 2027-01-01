@@ -68,7 +68,7 @@ static func paint(g:Dictionary)->Image:
 	var motif=(path+2*hit+rhythm+rng.randi_range(0,4))%5
 	var angle=tilt+path*.69+style*.43
 	var edge_color=tint
-	if g.base==DNA.DARK:edge_color=Color(.28,.57,.92)
+	if g.base==DNA.DARK:edge_color=tint*.56
 	elif g.base!=DNA.LIGHT:edge_color=Color.from_hsv(g.color.h,.66,1.)
 	var offset=Vector2.from_angle(angle)*.13
 	var zoom=rng.randf_range(.88,1.1)
@@ -117,11 +117,11 @@ static func paint(g:Dictionary)->Image:
 	else:
 		var drift=offset if motif>=3 else Vector2.ZERO
 		var spin=tilt if id>=12 else tilt+mirror*(path-1.5)*.27
-		layer(image,id,center+drift,zoom,spin,mirror,tint,1.19)
+		layer(image,id,center+drift,zoom,spin,mirror,tint,1.19,g.base==DNA.DARK)
 	if g.extra>=0:
 		layer(image,detail,Vector2(.69,.68),.66,-tilt,-mirror,g.accent,1.,true)
 	elif g.base!=DNA.LIGHT and motif!=3:
-		layer(image,detail,center-offset,.96,angle,mirror,tint,.23+.07*hit)
+		layer(image,detail,center-offset,.96,angle,mirror,tint,.16 if g.base==DNA.DARK else .23+.07*hit)
 	return image
 
 # Montagem apenas na primeira exibição. A queda nas bordas evita recortes entre camadas.
