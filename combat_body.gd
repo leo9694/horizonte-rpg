@@ -1,11 +1,16 @@
 extends "res://element_state.gd"
 
 signal damaged(amount:int)
+signal struck(amount:int,direction:Vector3)
+signal player_hit(amount:int)
 signal defeated
+signal evaded_attack(a:Vector3,b:Vector3,radius:float)
+var fatal_direction:=Vector3.ZERO
 var hp:=0
 var max_hp:=0
 var team:=""
 var shield:=0.
+var evading:=false
 var push:=Vector3.ZERO
 var impact:=0.
 
@@ -17,23 +22,47 @@ func setup(actor:Node3D,group:String,life:int):
 	position.y=1.1
 	add_to_group(team)
 
-func take_damage(amount):
-	hurt(roundi(amount*(1.+exposure)))
+# A trajetória do feixe prevalece. Em áreas, a força parte do centro do impacto.
+func incoming(center:Vector3,caster:Vector3,trajectory:=Vector3.ZERO)->Vector3:
+	var impulse=trajectory.slide(Vector3.UP)
+	if impulse.length_squared()<.0001:
+		impulse=(global_position-center).slide(Vector3.UP)
+		if impulse.length_squared()<.04:
+			impulse=(global_position-caster).slide(Vector3.UP)
+	return impulse.normalized()
 
-func apply_status(spec:Dictionary,source:Vector3):
-	if hp>0 and shield<=0:
+func take_damage(amount,from_player:=true,direction:=Vector3.ZERO):
+	_apply_damage(roundi(amount*(1.+exposure)),from_player,direction)
+
+func periodic_damage(state:Dictionary):
+	_apply_damage(state.value,state.get("from_player",false),state.get("impact_direction",Vector3.ZERO),false)
+
+func apply_status(spec:Dictionary,source:Vector3,from_player:=true,direction:=Vector3.ZERO):
+	if hp>0 and shield<=0 and not evading:
 		super(spec,source)
+		if spec.intensity>=active[spec.element].value:
+			active[spec.element].from_player=from_player
+			active[spec.element].impact_direction=direction if not direction.is_zero_approx() else incoming(source,source)
 
 func hurt(amount:int):
-	if hp<=0 or shield>0: return
+	_apply_damage(amount,false)
+
+func _apply_damage(amount:int,from_player:bool,direction:=Vector3.ZERO,direct:=true):
+	if hp<=0 or shield>0 or evading: return
+	if active.has("vigor"):amount=roundi(amount*(1.-active.vigor.value*.01))
 	hp=maxi(0,hp-amount)
 	impact=.25
 	damaged.emit(amount)
+	if direct and amount>0 and hp>0:struck.emit(amount,direction)
+	if from_player and team=="magic_targets" and amount>0:player_hit.emit(amount)
 	if hp==0:
+		fatal_direction=direction
 		remove_from_group(team)
 		defeated.emit()
 
 func revive():
+	fatal_direction=Vector3.ZERO
+	evading=false
 	clear_effects()
 	hp=max_hp
 	push=Vector3.ZERO

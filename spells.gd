@@ -1,11 +1,15 @@
 extends Node3D
 
-const CLIPS = ["Direct1H01_L","Direct1H01_R","Direct2H01","Call1H01_L","Omni01","Call1H01_L"]
-const RELEASE = [0.4,0.4,0.84,0.65,0.37,0.65]
+const CLIPS = ["Fire","Ice","Direct2H01","Lightning","Pulse","Lightning","Pulse","Fire"]
 const DNA = preload("res://skill_dna.gd")
+const RELEASE = DNA.PREP
 const SAVE = "user://spellbook_v1.cfg"
-var codes: Array[int]=[0,1,2,3,4,DNA.INVOCATION]
-var equipped: Array[int]=[0,1,2,3,4,DNA.INVOCATION]
+var codes: Array[int]=[]
+var starters:Array[int]=[]
+# Mantém invocações no arquivo, fora da coleção ativa e dos orbes da arena.
+var archived:Dictionary={}
+var favorites:Array[int]=[]
+var equipped: Array[int]=[]
 var loot:Array=[]
 var unclaimed: Array[int]=[]
 var saved_progress:=0
@@ -16,17 +20,19 @@ var bar
 var dirty:=false
 var save_time:=0.
 var save_path:=SAVE
+var arena_match:=false
 var current: Dictionary
 var COLORS = DNA.COLORS.duplicate()
 var DELAYS = DNA.DELAYS.duplicate()
 var NAMES = DNA.NAMES.duplicate()
 @export var reduced_effects := false
 const FX = preload("res://magic_fx.gd")
-var remaining := [0.0,0.0,0.0,0.0,0.0,0.0]
+var remaining := [0.0,0.0,0.0,0.0,0.0]
 var casting := false
+var instant_ready:=false
 var slot := -1
 
-const LIB = preload("res://assets/spells.res")
+const LIB = preload("res://assets/combat_mix.res")
 const RANGE := 24.0
 var max_charge := 4.0
 var channeling := false
@@ -49,9 +55,25 @@ var pose := preload("res://cast_pose.gd").new()
 @onready var camera: Camera3D = $"../Orbit/Camera3D"
 
 func _ready():
-	if get_tree().get_script()!=null:
+	arena_match=hero.get_parent().get_meta("arena_match",false)
+	if arena_match:
 		save_path=""
-	load_book()
+		var rng=RandomNumberGenerator.new()
+		rng.randomize()
+		var schools=[]
+		while codes.size()<DNA.ORIGINALS.size():
+			var code=DNA.roll_drop(rng)
+			var g=DNA.decode(code)
+			if g.base in schools:continue
+			schools.append(g.base)
+			codes.append(code)
+			equipped.append(code)
+			slots.append({})
+			set_slot(codes.size()-1,code)
+		starters.assign(codes)
+	else:
+		if get_tree().get_script()!=null:save_path=""
+		load_book()
 	preload("res://vfx/visuals.gd").reduced = reduced_effects
 	skeleton.add_child(pose)
 	var layer := CanvasLayer.new()
@@ -64,23 +86,58 @@ func _ready():
 
 func load_book():
 	var file=ConfigFile.new()
-	if not save_path.is_empty() and file.load(save_path)==OK:
+	var loaded=not save_path.is_empty() and file.load(save_path)==OK
+	if loaded:
+		starters.assign(file.get_value("book","starters",[]))
+		favorites.assign(file.get_value("book","favorites",[]))
 		loot=file.get_value("book","loot",[])
-		codes.assign(file.get_value("book","codes",codes))
-		equipped.assign(file.get_value("book","equipped",equipped))
+		codes.assign(file.get_value("book","codes",DNA.ORIGINALS))
+		equipped.assign(file.get_value("book","equipped",DNA.ORIGINALS))
 		unclaimed.assign(file.get_value("book","drops",[]))
 		bag_step=file.get_value("book","step",0)
 		fusion_at=file.get_value("book","fusion_at",0)
 		saved_progress=file.get_value("book","progress",0)
-	if DNA.INVOCATION not in codes: codes.insert(5,DNA.INVOCATION)
-	if equipped.size()==5: equipped.append(DNA.INVOCATION)
+		archived.clear()
+		for key in ["codes","favorites","drops","loot"]:
+			var items:Array={"codes":codes,"favorites":favorites,"drops":unclaimed,"loot":loot}[key]
+			archived[key]=items.filter(func(v):return DNA.archived(v.code if key=="loot" else v))
+			for item in archived[key]:items.erase(item)
+	var migrate=starters.size()!=9
+	if migrate:
+		_roll_starters()
+		# Mantém a ordem, os favoritos e os atalhos ao substituir os nove modelos antigos.
+		var old=DNA.ORIGINALS+DNA.STARTER_RITES
+		for items in [codes,equipped,favorites]:
+			for i in items.size():
+				var index=old.find(items[i])
+				if index>=0:items[i]=starters[index]
+	for code in starters:
+		if code not in codes:codes.append(code)
+	var previous=equipped.duplicate()
+	equipped.resize(DNA.ORIGINALS.size())
 	slots.clear()
-	for i in DNA.ORIGINALS.size():
+	for i in equipped.size():
+		if equipped[i] not in codes:
+			for candidate in previous+starters:
+				if candidate in codes and candidate not in equipped:
+					equipped[i]=candidate
+					break
 		slots.append({})
 		set_slot(i,equipped[i])
+	if migrate and not save_path.is_empty():
+		if loaded:
+			var backup=save_path+".antes-dna"
+			if not FileAccess.file_exists(backup) and DirAccess.copy_absolute(ProjectSettings.globalize_path(save_path),ProjectSettings.globalize_path(backup))!=OK:
+				push_warning("Não foi possível criar a cópia do grimório.")
+		save_book()
+
+func _roll_starters():
+	var rng=RandomNumberGenerator.new()
+	rng.randomize()
+	starters=DNA.roll_starters(rng,codes+unclaimed+loot.map(func(item):return item.code))
 
 func set_slot(index:int,code:int):
-	if not code in codes or index<0 or index>=DNA.ORIGINALS.size(): return
+	if DNA.archived(code) or not code in codes or index<0 or index>=DNA.ORIGINALS.size(): return
 	var g:=DNA.decode(code)
 	slots[index]=g
 	equipped[index]=code
@@ -96,10 +153,12 @@ func schedule_save():
 func save_book():
 	if save_path.is_empty(): return
 	var file=ConfigFile.new()
-	file.set_value("book","loot",loot)
-	file.set_value("book","codes",codes)
+	file.set_value("book","starters",starters)
+	file.set_value("book","favorites",favorites+archived.get("favorites",[]))
+	file.set_value("book","loot",loot+archived.get("loot",[]))
+	file.set_value("book","codes",codes+archived.get("codes",[]))
 	file.set_value("book","equipped",equipped)
-	file.set_value("book","drops",unclaimed)
+	file.set_value("book","drops",unclaimed+archived.get("drops",[]))
 	file.set_value("book","progress",saved_progress)
 	file.set_value("book","step",bag_step)
 	file.set_value("book","fusion_at",fusion_at)
@@ -119,12 +178,12 @@ func _physics_process(delta):
 		return
 	for i in DNA.ORIGINALS.size():
 		remaining[i] = maxf(0,remaining[i]-delta)
-		if hero.dash_left<=0. and not bar.opened and Input.is_action_just_pressed("spell_"+str(i+1)) and remaining[i]<=0.22:
+		if (hero.dash_left<=0. or instant_ready) and bar.gameplay_ready() and Input.is_action_just_pressed("spell_"+str(i+1)) and remaining[i]<=0.22:
 			queued = i
-			queue_time = 0.23
+			queue_time = 0.23+hero.dash_left
 	if queued>=0:
 		queue_time -= delta
-		if not casting and remaining[queued]<=0:
+		if hero.dash_left<=0. and not casting and remaining[queued]<=0:
 			_start(queued)
 			queued = -1
 		elif queue_time<=0:
@@ -134,6 +193,15 @@ func _physics_process(delta):
 	if casting and not released:
 		aim_origin=hero.body.global_position
 		aim_mark=point
+		pose.aim=point
+		var heading=point-hero.global_position
+		if heading.x*heading.x+heading.z*heading.z>.001:
+			hero.model.rotation.y=atan2(heading.x,heading.z)
+		if instant_ready:
+			instant_ready=false
+			channeling=false
+			pose.time=RELEASE[current.base]
+			_release(point,true)
 	if casting:
 		if channeling:
 			if Input.is_action_pressed("spell_"+str(slot+1)):
@@ -147,7 +215,7 @@ func _physics_process(delta):
 			var windup := minf(0.13,(max_charge-charge)*1.6)
 			pose.time = minf(pose.time+delta*current.speed,RELEASE[current.base]-windup)
 		else:
-			pose.time += delta*(2.5 if charge>0.6 and not released else current.speed)
+			pose.time += delta*current.speed
 			if charge>=max_charge-0.00001:
 				pose.time = maxf(pose.time,RELEASE[current.base])
 		if not released and not channeling and pose.time>=RELEASE[current.base]:
@@ -159,6 +227,11 @@ func _physics_process(delta):
 
 # Raio central da câmera. A assistência só seleciona cristais próximos à mira.
 func aim_point() -> Vector3:
+	if hero.pad.has_target():
+		var origin=hero.body.global_position
+		var offset=hero.pad.target.body.global_position-origin
+		locked=offset.length()<=RANGE
+		return origin+offset.limit_length(RANGE)
 	var center := get_viewport().get_visible_rect().size*0.5
 	var eye := camera.project_ray_origin(center)
 	var ray := camera.project_ray_normal(center)
@@ -181,6 +254,7 @@ func aim_point() -> Vector3:
 	return result
 
 func _start(i):
+	if i<0 or i>=slots.size() or slots[i].base==5:return
 	cast_serial+=1
 	danger_time=0.
 	slot = i
@@ -191,23 +265,26 @@ func _start(i):
 	charge = 0
 	power = 1
 	channeling = true
+	pose.begin(hero.player.get_animation("death/Magic2H") if current.base==2 else LIB.get_animation(preload("res://rite_visuals.gd").cast_clip(current) if current.has("rite") else CLIPS[current.base]))
+	if instant_ready:return
 	aura = preload("res://aura.gd").new()
 	add_child(aura)
 	aura.setup(COLORS[i])
-	pose.begin(LIB.get_animation(CLIPS[current.base]))
-	for side in (["Left","Right"] if current.base in [2,4] else ["Right" if current.base==1 else "Left"]):
+	if current.base==DNA.DARK:aura.add_black_fire()
+	var sides=["Left","Right"] if current.base in [2,4,DNA.LIGHT] else ["Right"]
+	for side in sides:
 		var socket := BoneAttachment3D.new()
 		skeleton.add_child(socket)
 		socket.bone_name = "mixamorig_"+side+"Hand"
 		charges.append(socket)
-		FX.orb(socket,current.accent if current.has("partner") and side=="Right" else COLORS[i],0.095)
+		FX.orb(socket,current.accent if current.has("partner") and side=="Right" else COLORS[i],0.095,current.base==DNA.DARK)
 	if current.has("partner"):
 		var visual=preload("res://vfx/visuals.gd")
 		visual.glyph(aura,visual.SEAL,Vector3.UP*.12,2.9,current.accent,true,-1.7)
 
-func _release(point: Vector3):
+func _release(point: Vector3,instant:=false):
 	aim_mark=point
-	danger_time=[.85,.7,.0,.48,.0,.0][current.base]
+	danger_time=[.85,.7,.0,.48,.0,.0,0.,1.5][current.base]
 	released = true
 	remaining[slot] = DELAYS[slot]
 	if power==16:
@@ -215,14 +292,19 @@ func _release(point: Vector3):
 		var wave=visual.glyph(get_tree().current_scene,visual.WAVE,global_position+Vector3.UP*.09,.6,COLORS[slot],true,0.,.16)
 		visual.fade(wave,.38,8.)
 		visual.motes(get_tree().current_scene,global_position+Vector3.UP*.6,COLORS[slot],1,48,2.5,.45)
-	aura.queue_free()
+	if is_instance_valid(aura):aura.queue_free()
 	aura = null
-	var start := Vector3.ZERO
+	# No disparo imediato os ossos das mãos ainda estão na pose do rolamento.
+	var start:Vector3=aim_origin if instant else Vector3.ZERO
 	for socket in charges:
 		start += socket.global_position
 		socket.queue_free()
-	start /= charges.size()
+	if not charges.is_empty():start /= charges.size()
 	charges.clear()
+	if current.has("rite"):
+		var victim=hero.pad.target.body if hero.pad.has_target() else null
+		preload("res://rites.gd").cast(hero,current,start,point,power,"magic_targets",victim)
+		return
 	if current.base==5 or current.has("form"):
 		if current.base==5:
 			preload("res://summon.gd").invoke(hero,current,point,power,"magic_targets")
@@ -279,9 +361,11 @@ func _unhandled_key_input(event):
 
 
 func reset_book() -> bool:
-	if casting: return false
-	codes.assign([0,1,2,3,4,DNA.INVOCATION])
-	for i in DNA.ORIGINALS.size(): set_slot(i,DNA.ORIGINALS[i])
+	if arena_match or casting: return false
+	favorites.clear()
+	_roll_starters()
+	codes.assign(starters)
+	for i in DNA.ORIGINALS.size(): set_slot(i,starters[i])
 	remaining.fill(0.)
 	queued=-1
 	save_book()
@@ -290,6 +374,7 @@ func reset_book() -> bool:
 
 func interrupt():
 	queued=-1
+	queue_time=0.
 	if not casting: return
 	if is_instance_valid(aura): aura.queue_free()
 	aura=null
@@ -297,6 +382,9 @@ func interrupt():
 		if is_instance_valid(socket): socket.queue_free()
 	charges.clear()
 	pose.clip=null
+	pose.time=0.
+	charge=0.
+	power=1
 	slot=-1
 	channeling=false
 	casting=false

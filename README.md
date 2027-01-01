@@ -1,5 +1,36 @@
 # Horizonte RPG
 
+## Arena 3×3
+
+Esta branch reúne o menu de Arena, o jogador com dois aliados contra três inimigos,
+o renascimento em seis segundos e a coleta automática de habilidades. A partida começa
+com cinco magias equipadas. O grimório e a barra de combate geram os ícones a partir
+do DNA e da arte de `ui/arcana.png`.
+
+No controle Xbox ou 8BitDo, use View para o grimório, LB/RB para categorias, LT/RT
+para elementos e L3 para ordenar. O analógico direito troca a magia de comparação
+na horizontal e a página na vertical. A confirma, X favorita e B volta. Em combate,
+R3 trava a mira, A pula e B esquiva ou corre. Start abre a pausa.
+
+### Ambiente local da Arena
+
+A versão Windows foi testada no Godot 4.8 com o esqueleto UAL. O código-fonte
+mantém os arquivos de terceiros separados. Clonar a branch sozinho não instala
+esses recursos e o instalador antigo não os gera todos. Além das dependências
+da versão inicial, são usados no diretório `assets/` os arquivos locais
+`Dying.fbx`, `Magic2H.fbx`, `Ch30.glb` e suas texturas, e as bibliotecas
+`combat_mix.res`, `acrobatics.res`, `falls.res` e `reactions.res`.
+
+Os scripts de conversão em `tools/mocap/` rodam em um projeto Godot separado,
+com `UAL.glb` e os FBX numerados pela posição no ZIP original, começando em zero.
+Importe os recursos antes de executar cada script `bake*.gd` com
+`godot --headless -s` e copie os quatro arquivos .res gerados para `assets/`.
+Use a mesma ordem de arquivos do pacote de animações do projeto.
+
+### Documentação da versão inicial
+
+Os controles e modos descritos abaixo se referem à versão anterior à Arena.
+
 Protótipo de RPG 3D em Godot 4.7.2 com combate em tempo real, seis magias base,
 variantes procedurais, fusões e invocações.
 
@@ -32,7 +63,10 @@ Abra `project.godot` no editor e pressione F5.
 - Espaço inicia uma esquiva de 4,6 m na direção de WASD ou para a frente se parado.
   Um segundo toque em até 0,26 s converte a esquiva em salto lateral de 4,2 m.
   A escolhe esquerda e D escolhe direita. Sem direção lateral, o salto vai para a direita.
-  A recarga de 2,5 s começa no primeiro toque. Esquivar interrompe a canalização.
+  Cada rolamento custa 20 dos 100 pontos de stamina da barra verde. Fora da esquiva,
+  a barra recupera 30 pontos por segundo. Toque em B com direção ou use Espaço nos
+  últimos 0,18 s para emendar outro rolamento. O salto lateral do teclado tem prioridade
+  nos primeiros 0,26 s. Esquivar interrompe a canalização.
 - Q para saltar. Mova o mouse para olhar e use a roda para aproximar ou afastar.
 - Esc libera o cursor. Clique esquerdo na janela para capturar de novo.
 
@@ -117,7 +151,7 @@ O primeiro jogo começa com Chama, Gelo, Feixe, Trovão e Pulso. O Núcleo Arcan
 fica em (0, 0) no plano XZ. Cada 50 pontos de dano acumulado criam uma magia.
 O progresso excedente é mantido. As recompensas ficam juntas num orbe aos pés do núcleo.
 
-- E perto do orbe coleta todas as magias pendentes.
+- Passe sobre o orbe para coletar automaticamente todas as magias pendentes.
 - Tab abre a coleção pela magia mais recente. Use Anterior e Mais para navegar.
 - Esc libera o mouse. Clique numa habilidade da barra para abrir a descrição.
 - No grimório, escolha a magia e clique em Equipar na tecla desejada.
@@ -182,10 +216,10 @@ tools/test_dna.gd para compatibilidade com os códigos antigos.
 
 ## Combate contra os Y Bots
 
-Oito magos ocupam a planície. O primeiro fica à esquerda do núcleo. Eles começam
-a reagir quando você anda ou inicia uma magia. Aproxime-se a 14 metros ou acerte um
-deles para iniciar o combate. O círculo vermelho anuncia o ataque. Saia da área
-antes do disparo. O grimório pausa a partida até ser fechado.
+Você e dois aliados azuis enfrentam três magos vermelhos em uma arena contínua.
+O combate começa quando você anda ou conjura uma magia. Não há fogo amigo.
+R3 seleciona apenas adversários. Ao morrer o alvo, a mira passa para o inimigo vivo mais próximo do jogador. Sem inimigos vivos, a mira fica livre. Os círculos vermelhos avisam onde os ataques
+inimigos vão atingir. O grimório pausa a partida até ser fechado.
 
 Cada mago tem 240 PV e duas magias de gestos diferentes, sorteadas entre variantes
 e fusões. O mago escolhe entre elas conforme a distância e a recarga.
@@ -198,15 +232,14 @@ as mesmas animações de movimento e conjuração do herói, adaptadas ao seu es
 O congelamento interrompe a preparação. Os dois lados recebem efeitos elementais.
 
 O herói tem 450 PV e recupera 12 PV por meio segundo após 8 segundos sem dano
-e sem efeitos ativos. Ao cair, ele retorna em 3 segundos e ganha 3 segundos
-de proteção. Os inimigos vivos voltam aos pontos de origem. Os derrotados
-são substituídos após 24 segundos.
+e sem efeitos ativos. Cada participante do 3x3 retorna 6 segundos após a própria morte.
+A luta continua durante a espera. O herói mantém 3 segundos de proteção ao voltar.
 
-Cada inimigo derrotado deixa uma das suas duas magias na posição em que caiu.
-Aproxime-se a até 3,2 m e pressione E. Use Tab para ver a magia com o mesmo DNA,
+Ao terminar a animação de morte, cada inimigo deixa uma das suas duas magias na posição em que caiu.
+Passe a até 1,2 m do orbe para coletar a magia automaticamente. Use Tab para ver a magia com o mesmo DNA,
 atributos e efeitos do inimigo. Cada esfera de inimigo dura 60 segundos de jogo. O tempo restante é salvo com
 a coleção e aparece sobre a esfera nos 10 segundos finais. O grimório pausa o tempo.
-Se também houver recompensas do núcleo ao alcance, pressione E novamente para elas.
+O herói e as IAs executam Dying durante os 6 segundos de espera. A animação local usa assets/Dying.fbx do Mixamo.
 
 Para gerar as bibliotecas do Y Bot passe -- --ybot aos scripts tools/retarget.gd e
 tools/spells.gd. Para testar o combate use --headless --fixed-fps 60 -s tools/test_arena.gd

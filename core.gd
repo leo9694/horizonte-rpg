@@ -79,12 +79,10 @@ func take_damage(amount):
 	var before=pending.size()
 	while progress>=50:
 		progress-=50
-		if spells.bag_step==0: spells.fusion_at=rng.randi_range(0,4)
-		var hybrid=spells.bag_step==spells.fusion_at
 		spells.bag_step=(spells.bag_step+1)%5
-		var code=spells.DNA.roll_code(rng,hybrid)
+		var code=spells.DNA.roll_drop(rng)
 		while code in pending or code in spells.codes:
-			code=spells.DNA.roll_code(rng,hybrid)
+			code=spells.DNA.roll_drop(rng)
 		pending.append(code)
 	if pending.size()>before:
 		V.motes(self,Vector3.ZERO,Color("ffce69"),1,18,1.2,.46)
@@ -103,23 +101,18 @@ func _process(delta):
 	title.modulate=Color("ffac74") if flash_time>0 else Color("fff4cb")
 	if pending.is_empty(): return
 	gem.position.y=sin(Time.get_ticks_msec()*.003)*.075
-	var near=hero.global_position.distance_to(bundle.global_position)<4.5
-	loot_label.text=("%d magia%s"%[pending.size(),"" if pending.size()==1 else "s"])+("\n[E] Coletar" if near else "\nAproxime-se")
+	loot_label.text="%d magia%s\nPasse sobre o orbe"%[pending.size(),"" if pending.size()==1 else "s"]
 
-func _unhandled_key_input(event):
-	if event.pressed and not event.echo and event.keycode==KEY_E and not spells.bar.opened and hero.global_position.distance_to(bundle.global_position)<4.5:
-		collect()
+func _physics_process(_delta):
+	if not pending.is_empty() and hero.can_pick_up(bundle.global_position):collect()
 
 func collect():
 	if pending.is_empty():return
 	var total=pending.size()
-	spells.codes.append_array(pending)
+	for code in pending:
+		if code not in spells.codes:spells.codes.append(code)
 	pending.clear()
 	spells.unclaimed.clear()
 	spells.save_book()
 	refresh()
 	spells.bar.notify_loot(total)
-
-
-
-

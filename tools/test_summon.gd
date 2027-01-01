@@ -21,6 +21,9 @@ func run():
 	var h=w.get_node("Hero")
 	var s=h.spells
 	var a=w.get_node("Arena")
+	for ally in a.allies:
+		ally.set_physics_process(false)
+		ally.position=Vector3(80,0,-80)
 	var e=a.enemies[0]
 	for enemy in a.enemies:enemy.set_physics_process(false)
 	h.position=Vector3(0,0,50)

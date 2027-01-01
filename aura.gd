@@ -10,6 +10,12 @@ var shards
 var color:Color
 var stage := 0
 
+func add_black_fire():
+	V.glyph(self,V.SMOKE,Vector3.UP*.055,2.2,Color("101116"),true,.62,.085,.77)
+	for i in (3 if V.reduced else 6):
+		var theta=i*TAU/(3. if V.reduced else 6.)
+		V.black_flame(self,Vector3(cos(theta)*.62,.04,sin(theta)*.62),.72,.98,0.,0.,sin(theta)*.34)
+
 func setup(tint:Color,local_player:=true):
 	color=tint
 	add_child(light)

@@ -11,3 +11,13 @@ vfx/*.tga
 .env.*
 export_presets.cfg
 __pycache__/
+
+# Ambiente de testes, builds e prévias locais
+/.engine/
+/.teste/
+/Windows11/
+/Ch30-*.png
+/TestarR3.cmd
+/JogarHorizonte.cmd
+/assets/Ch30*.glb*
+/assets/Ch30*.png*

@@ -1,4 +1,6 @@
 extends Node3D
+const PROJECTILE_SCALE=preload("res://skill_dna.gd").PROJECTILE_SCALE
+const BODY=preload("res://combat_body.gd")
 const V = preload("res://vfx/visuals.gd")
 
 var status:Dictionary={}
@@ -12,10 +14,13 @@ func configure(kind:int,amount:int,scale_factor:float,hybrid:bool):
 	area=scale_factor
 	variant=hybrid
 
-static func orb(parent,color,r) -> Node3D:
+static func orb(parent,color,r,dark:=false) -> Node3D:
 	var node:=Node3D.new()
 	parent.add_child(node)
 	node.scale=Vector3.ONE*r*2.
+	if dark:
+		V.black_flame(node,Vector3.ZERO,2.85,3.7,0.,1.)
+		return node
 	V.glyph(node,V.FLAME,Vector3.ZERO,2.3,color,false,3.,.13,.94,.75)
 	V.glyph(node,V.STAR,Vector3.ZERO,1.45,color.lightened(.65),false,-1.8)
 	return node
@@ -26,10 +31,15 @@ func damage(a: Vector3,b: Vector3,radius,amount):
 		var p: Vector3 = target.global_position
 		var nearest := a if a==b else Geometry3D.get_closest_point_to_segment(p,a,b)
 		if p.distance_to(nearest) <= radius:
-			target.take_damage(roundi(amount*force))
+			var direction=Vector3.ZERO
+			if target is BODY:
+				direction=target.incoming(a,caster_position,b-a)
+				target.take_damage(roundi(amount*force),true,direction)
+			else:target.take_damage(roundi(amount*force))
 			if not status.is_empty() and target.has_method("apply_status") and not affected.has(target):
 				affected[target]=true
-				target.apply_status(status,caster_position)
+				if target is BODY:target.apply_status(status,caster_position,true,direction)
+				else:target.apply_status(status,caster_position)
 			hit = true
 	return hit
 
@@ -106,7 +116,7 @@ func projectile(id:int,color:Color,start:Vector3,point:Vector3,final_power:int):
 	while distance<limit-.001:
 		await get_tree().physics_frame
 		var prev:=ball.position
-		var step:=minf(limit-distance,get_physics_process_delta_time()*(22 if fireball else 30))
+		var step:=minf(limit-distance,get_physics_process_delta_time()*(22 if fireball else 30)*PROJECTILE_SCALE)
 		distance+=step
 		ball.position+=dir*step
 		dust.material_override.set_shader_parameter("phase",distance*.12)
@@ -242,8 +252,3 @@ func pulse(color:Color,origin:Vector3,accent:bool):
 	damage(at+Vector3.UP,at+Vector3.UP,6*area,50)
 	await get_tree().create_timer(.72).timeout
 	queue_free()
-
-
-
-
-

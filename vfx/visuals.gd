@@ -156,3 +156,35 @@ static func crystal(parent,at:Vector3,length:float,axis:Vector3):
 	return node
 
 
+
+# A chama é visual. Não aplica queimadura ou dano adicional.
+static func black_flame(parent,at:Vector3,width:float,height:float,span:=0.,core:=0.,wind:=0.):
+	var mat=material(preload("res://vfx/black_flame.gdshader"),{"opacity":1.,"offset":randf()*53.,"core":core,"wind":wind})
+	var node=mesh(parent,quad,mat,at+Vector3.UP*height*.34)
+	node.scale=Vector3(width,height,width)
+	node.extra_cull_margin=height
+	if span>0.:
+		var tw=node.create_tween().set_parallel()
+		tw.tween_property(node,"scale:y",height,span*.31).from(height*.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(node,"position:y",node.position.y,span*.31).from(at.y+height*.05).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(node,"position:y",node.position.y+height*.16,span*.55).set_delay(span*.45)
+		tw.tween_property(mat,"shader_parameter/opacity",0.,span*.61).set_delay(span*.39)
+		tw.chain().tween_callback(node.queue_free)
+	return node
+
+static func ash_pool(parent,at:Vector3,r:float,span:float):
+	var mat=material(preload("res://vfx/black_flame.gdshader"),{"vortex":true,"opacity":1.,"offset":randf()*53.})
+	var pool=mesh(parent,quad,mat,at)
+	pool.rotation.x=-PI/2
+	pool.scale=Vector3.ONE*r*2.1
+	fade(pool,span,1.13)
+
+static func ash_ring(parent,at:Vector3,r:float,span:float):
+	ash_pool(parent,at,r,span)
+	var count=5 if reduced else 12
+	var phase=randf()*TAU
+	for i in count:
+		var theta=phase+TAU*i/count
+		var d=Vector3(cos(theta),0,sin(theta))
+		var height=clampf(r*.62,.65,1.45)*randf_range(.8,1.2)
+		black_flame(parent,at+d*r*.8,minf(1.5,r*.67),height,span,0.,cos(theta)*.45)

@@ -24,13 +24,10 @@ position = Vector3(0,1.7,0)
 rotation = Vector3(-0.085,0,0)
 
 [node name="Camera3D" type="Camera3D" parent="Orbit"]
-position = Vector3(0.61,0,4.85)
+position = Vector3(0.61,0,5.8)
 fov = 53.0
 current = true
 
 
 [node name="Spells" type="Node3D" parent="."]
 script = ExtResource("3")
-
-
-

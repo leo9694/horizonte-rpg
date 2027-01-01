@@ -25,7 +25,7 @@ func generate():
 
 	var lib = AnimationLibrary.new()
 	var clips=["Idle","Walk","Sprint","Jump"]
-	if not y_bot: clips.append("Roll")
+	if not y_bot: clips.append_array(["Roll","Jog_Fwd"])
 	for clip in clips:
 		var anim: Animation = source.get_node("AnimationPlayer").get_animation(clip).duplicate(true)
 		anim.loop_mode = Animation.LOOP_NONE if clip=="Roll" else Animation.LOOP_LINEAR
@@ -47,10 +47,10 @@ func generate():
 					v = (parent * v * offset).normalized()
 				else:
 					v = dst.get_bone_rest(j).origin + parent * (v - src.get_bone_rest(i).origin) * (1.0 if y_bot else 1.07)
-					v.y += {"Idle":0.009, "Walk":0.006, "Sprint":-0.032, "Jump":0.15,"Roll":0.04}[clip]
+					v.y += {"Idle":0.009, "Walk":0.006, "Jog_Fwd":0., "Sprint":-0.032, "Jump":0.15,"Roll":0.04}[clip]
 				anim.track_set_key_value(t,k,v)
 		lib.add_animation(clip,anim)
-		
+
 	var err = ResourceSaver.save(lib,"res://assets/y_move.res" if y_bot else "res://assets/movement.res",ResourceSaver.FLAG_COMPRESS)
 	source.free()
 	target.free()
@@ -58,4 +58,3 @@ func generate():
 
 func rest(s: Skeleton3D,i: int) -> Quaternion:
 	return Quaternion.IDENTITY if i < 0 else s.get_bone_global_rest(i).basis.get_rotation_quaternion()
-
