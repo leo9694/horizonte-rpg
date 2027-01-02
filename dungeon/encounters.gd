@@ -1,5 +1,9 @@
 extends "res://arena.gd"
 const Sentinel=preload("sentinel.gd")
+var boss
+var boss_defeated=false
+var boss_level=0
+var rewarded=false
 var roster=[]
 var active_rooms={}
 var scan=0.
@@ -42,7 +46,29 @@ func _ready():
 	started=true
 	rng.randomize()
 
+func reset_boss():
+	if is_instance_valid(boss):
+		boss.set_physics_process(false)
+		boss.remove()
+	boss=null
+
+func spawn_boss():
+	var room=world.map.find_room(18)
+	boss=preload("boss/varkhoss.gd").new()
+	boss.setup(self,room,room.difficulty if boss_level<=0 else boss_level)
+
+func reward_boss(pos,genes):
+	if rewarded:return
+	rewarded=true
+	var entry={"code":genes[world.dungeon_seed%genes.size()].code,"position":pos}
+	spells.loot.append(entry)
+	show_drop(entry)
+	spells.save_book()
+
 func populate(layout):
+	reset_boss()
+	boss_defeated=false
+	rewarded=false
 	finish_jobs()
 	spawn_at=layout.find_room(0).pos+Vector3(0,.23,6.)
 	sounds=world.sounds
@@ -59,8 +85,11 @@ func populate(layout):
 	var serial=0
 	for room in layout.rooms:
 		if room.name=="Descanso":continue
+		if room.type=="BossRoom":
+			serial+=4 # Preserva as variantes das salas seguintes.
+			continue
 		var pack=[]
-		var count=2 if room.id==0 else (4 if room.name=="Miniboss" or room.id==18 else 3+room.id%2)
+		var count=2 if room.id==0 else (4 if room.name=="Miniboss" else 3+room.id%2)
 		for j in count:
 			var kind=posmod(serial+layout.key-1,Sentinel.TITLES.size())
 			var identity=room.id*8+j
@@ -71,7 +100,7 @@ func populate(layout):
 	scan=0.
 
 func outside(p:Vector3)->bool:
-	return absf(p.x)>144. or absf(p.z)>124.
+	return absf(p.x)>144. or p.z>124. or p.z< -289.
 
 func choose_target(bot):
 	if hero.body.hp<=0 or hero.body.shield>0:return null
@@ -123,6 +152,9 @@ func _physics_process(delta):
 	scan-=delta
 	if scan>0.:return
 	scan=.16
+	var lair=world.map.find_room(18)
+	if not boss_defeated and not is_instance_valid(boss) and hero.position.distance_to(lair.pos)<lair.radius+24. and world.loaded.has(18):
+		spawn_boss()
 	for entry in roster:
 		var room=entry.room
 		var d=hero.position.distance_to(room.pos)-room.radius

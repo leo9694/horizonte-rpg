@@ -190,9 +190,11 @@ const CAMERA_MASK = 1
 const CAMERA_RADIUS = .26
 var camera_probe := PhysicsShapeQueryParameters3D.new()
 
+var encounter_zoom=0.
 func _follow_camera(delta):
 	var in_dungeon=get_parent().get_meta("dungeon",false)
 	var depth=zoom if body.hp>0 or in_dungeon else maxf(zoom,5.8)
+	depth+=encounter_zoom
 	var offset=Vector3(.55 if in_dungeon else .61,0.,depth)
 	var ground=global_position.y if get_parent().get_meta("dungeon",false) else 0.
 	if not flight.flying:
@@ -230,9 +232,11 @@ func resolve_camera(offset:Vector3,delta:float):
 		# estiver dentro da distância mínima ou durante a aproximação.
 		var previous=camera.position.length()
 		var goal=minf(motion.length(),maxf(CLOSE_LIMIT,distance))
+		if encounter_zoom>0.:goal=minf(goal,distance)
 		var rate=19. if goal<previous else 6.5
 		var arm=lerpf(previous,goal,1.-exp(-rate*delta))
 		if absf(arm-goal)<.008:arm=goal
+		if encounter_zoom>0.:arm=minf(arm,distance)
 		camera.position=offset.normalized()*arm
 		dungeon_blocked=1. if arm>distance+.05 else 0.
 		return

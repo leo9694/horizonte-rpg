@@ -21,6 +21,16 @@ var weapon_pose
 var reach=2.
 var ranged=false
 
+static func stature():
+	var scene=preload("res://enemy.tscn").get_state()
+	for i in scene.get_node_count():
+		if scene.get_node_name(i)=="Collider":
+			for j in scene.get_node_property_count(i):
+				if scene.get_node_property_name(i,j)=="shape":return scene.get_node_property_value(i,j).height
+
+static func base_life(role,level):
+	return (135 if role in [0,3,6] else 95)+level*5
+
 func configure(data,room):
 	undead=true
 	record=data
@@ -28,7 +38,7 @@ func configure(data,room):
 	room_id=room.id
 	ranged=kind in [2,5]
 	reach=2.75 if kind==0 else 1.95
-	life=(135 if kind in [0,3,6] else 95)+room.difficulty*5
+	life=base_life(kind,room.difficulty)
 	if room.name=="Miniboss" or room.id==18:life+=65
 	var random=RandomNumberGenerator.new()
 	random.seed=data.seed

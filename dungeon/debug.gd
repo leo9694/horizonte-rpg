@@ -13,7 +13,7 @@ var live={}
 var dirty=false
 var metrics=Vector3.ZERO
 const GOLD=Color("efd299")
-const CENTER=Vector2(485,354)
+const CENTER=Vector2(455,452)
 
 func _ready():
 	world=get_parent()
@@ -24,6 +24,13 @@ func _ready():
 	map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map_view.draw.connect(draw_map)
 	map_view.gui_input.connect(map_input)
+	var lab=preload("boss/debug.gd").new()
+	lab.build(self)
+	var open_lab=Button.new()
+	open_lab.text="Varkhoss"
+	open_lab.position=Vector2(756,17)
+	open_lab.pressed.connect(func():lab.visible=not lab.visible)
+	add_child(open_lab)
 	add_child(options)
 	options.position=Vector2(929,29)
 	options.custom_minimum_size.x=310
@@ -128,12 +135,12 @@ func _process(_dt):
 	for s in world.loaded.values():total+=s.count
 	stats.text="Último quadro em jogo\n%d FPS    ·    %d chamadas    ·    %d triângulos\n%d setores    ·    %d peças contabilizadas\nGeração inicial   %s   ·   %d salas\n%s"%[metrics.x,metrics.y,metrics.z,world.loaded.size(),total,"%.0f ms"%world.elapsed if world.elapsed else "em curso",world.map.rooms.size(),"Alterações por aplicar" if dirty else "Clique numa sala para viajar"]
 
-func xy(p):return CENTER+Vector2(p.x,p.z)*2.87
+func xy(p):return CENTER+Vector2(p.x,p.z)*1.96
 func map_input(e):
 	if not e is InputEventMouseMotion and not e is InputEventMouseButton:return
 	selected=-1
 	for r in world.map.rooms:
-		if xy(r.pos).distance_to(e.position)<r.radius*2.87+5:
+		if xy(r.pos).distance_to(e.position)<r.radius*1.96+5:
 			selected=r.id
 			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 				world.teleport(selected)
@@ -155,14 +162,14 @@ func draw_map():
 		var tint=Color("986a43") if e.kind=="wood" else Color("79728a")
 		if e.kind=="shortcut":tint=Color("b489d0")
 		if e.kind=="secret":tint=Color("63384f")
-		m.draw_polyline(points,Color("67edba") if nav else tint,2. if graph else e.width*2.87,true)
+		m.draw_polyline(points,Color("67edba") if nav else tint,2. if graph else e.width*1.96,true)
 	for r in world.map.rooms:
 		var p=xy(r.pos)
 		var c=Color("b69678").lerp(Color("279cbb"),r.wet)
 		if r.id==18:c=Color("31cdb5")
 		if r.name in ["Segredo","Tesouro"]:c=GOLD
 		if r.name=="Miniboss":c=Color("d27463")
-		var size=14 if graph else r.radius*2.87
+		var size=14 if graph else r.radius*1.96
 		m.draw_circle(p,size,Color("63d9ab") if nav else c)
 		if nav and world.navigation.has(r.id):
 			for shape in world.navigation[r.id]:
@@ -177,7 +184,7 @@ func draw_map():
 		m.draw_arc(p,size,0,TAU,40,Color.WHITE if selected==r.id else c.lightened(.27),3. if selected==r.id else 1.3,true)
 		m.draw_string(f,p+Vector2(-15,5),str(r.id),HORIZONTAL_ALIGNMENT_CENTER,30,15,Color("100e22"))
 	m.draw_circle(xy(world.hero.position),5,Color.WHITE)
-	var caption="Oeste   ·   Necrópole            Leste   ·   Lago perdido            Norte   ·   Tumba do Vale"
+	var caption="Oeste   ·   Necrópole            Leste   ·   Lago perdido            Norte   ·   Mausoléu"
 	if selected>=0:
 		var r=world.map.find_room(selected)
 		caption="%02d     %s    /    %s      ·      %.1f m de diâmetro      ·      Cota %+.1f m"%[selected,r.name,r.region,r.diameter,r.pos.y]

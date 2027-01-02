@@ -7,6 +7,18 @@ signal direct_player_hit(amount:int,lethal:bool)
 signal spell_impact(school:int,amount:int,point:Vector3)
 signal defeated
 signal evaded_attack(a:Vector3,b:Vector3,radius:float)
+# Volume adicional para criaturas maiores que o alvo humano padrão.
+var hit_radius=0.
+var hit_half=0.
+func distance_to_path(a:Vector3,b:Vector3)->float:
+	var p=global_position
+	if hit_half<=0.:
+		return p.distance_to(a if a==b else Geometry3D.get_closest_point_to_segment(p,a,b))
+	var h=Vector3.UP*hit_half
+	if a==b:return a.distance_to(Geometry3D.get_closest_point_to_segment(a,p-h,p+h))-hit_radius
+	var pair=Geometry3D.get_closest_points_between_segments(a,b,p-h,p+h)
+	return pair[0].distance_to(pair[1])-hit_radius
+
 var fatal_direction:=Vector3.ZERO
 var hp:=0
 var max_hp:=0

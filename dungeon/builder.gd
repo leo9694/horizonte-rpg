@@ -1,4 +1,4 @@
-extends "cave.gd"
+extends "boss/mausoleum.gd"
 
 func build(sector,settings,lod):
 	cfg=settings
@@ -122,33 +122,9 @@ func room(r):
 		for y in [.26,1.75,3.46]:cube(U*y,5.54,.14,.15,GOLD)
 		solid(U*2.9,5.5,5.8,.31)
 		frame=base
-	elif r.id==18:
-		seal(Vector3.ZERO,radius*.69,Color("9fb9aa"))
-		for j in 7:
-			var v=Vector3(0,.14+j*.071,-11.+j*2.53)
-			batch(6).quad(v-X*11.,v+X*11.,v+X*11.+Z*5.,v-X*11.+Z*5.,ICE)
-		shaft(-Z*5.,11.,6.5,ICE)
-		for j in 26:
-			var q=radial(j*TAU/26.,radius*.63)
-			var side=q.normalized().cross(U)
-			line(q-side*.38+U*.03,q+side*.38+U*.03,.043,ICE,1)
-		for s in [-1,1]:
-			var q=Vector3(3.9*s,0,-13.)
-			pillar(q,8.,1.35)
-			banner(q+U*7.2+Z*.89,4.12)
-		arch(Vector3(0,7.6,-13.),3.41,.92,1.6,21,TRIM)
-		for j in 9:
-			var q=Vector3((j-4)*2.,0,-15.)
-			rubble(q,Vector3(2.2,rnd(2.,6.),1.87),ROCK)
-			spikes(q+U*12.,4.,true)
-		tomb(-Z*4.,false,true)
-		for s in [-1,1]:
-			for t in [-1,1]:brazier(Vector3(s*4.6,0,-4.+t*4.2),true)
-		for i in range(1,14):
-			var q=radial(PI+i*TAU/14,radius*.81)
-			pillar(q,rnd(3.6,10.4),1.52)
-			rubble(q+X,Vector3(1.2,1.9,1.3))
-		motes(U*.26,ICE,2)
+	elif r.type=="BossRoom":
+		mausoleum(r)
+		return
 	elif r.id==30:
 		frame=base*at(-Z*1.6,-PI*.5)
 		temple(Vector3.ZERO)
