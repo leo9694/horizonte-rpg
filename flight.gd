@@ -60,13 +60,13 @@ func _ready():
 	hero.camera.make_current()
 
 func update_hint():
-	switch.text="C   Voltar ao herÃ³i" if free_camera else "C   CÃ¢mera livre"
-	var state="CÃ‚MERA LIVRE" if free_camera else ("VOO" if flying else "GRAVIDADE")
-	hint.text=state+"    Â·    WASD  Mover     EspaÃ§o / Ctrl  Altura     Shift  Acelerar     "
+	switch.text="C   Voltar ao herói" if free_camera else "C   Câmera livre"
+	var state="CÂMERA LIVRE" if free_camera else ("VOO" if flying else "GRAVIDADE")
+	hint.text=state+"    ·    WASD  Mover     Espaço / Ctrl  Altura     Shift  Acelerar     "
 	if not free_camera:hint.text+="G  Cair     "
 	hint.text+="Alt  Cursor     H  Ocultar     F4  Retomar"
 
-# A camada de exploraÃ§Ã£o nÃ£o participa do combate e nÃ£o Ã© consultada pela cÃ¢mera livre.
+# A camada de exploração não participa do combate e não é consultada pela câmera livre.
 func prepare_walls():
 	if not hero.circular_arena:return
 	var scenery=get_node("../Scenery")
@@ -90,6 +90,9 @@ func prepare_walls():
 func start():
 	if active or get_tree().paused or hero.body.hp<=0:return
 	prepare_walls()
+	# Não salvar a escala temporária do hitstop como velocidade da partida.
+	var arena=get_parent().get_node_or_null("Arena")
+	if arena:arena.feedback.restore_speed()
 	var bar=hero.spells.bar
 	saved={"hero":hero.transform,"rig":hero.camera_rig.transform,"camera":hero.camera.transform,
 		"visible":hero.model.visible,"mask":hero.collision_mask,"offset":Vector2(hero.camera.h_offset,hero.camera.v_offset),
@@ -217,7 +220,7 @@ func _process(_delta):
 	var lift=Input.get_axis("flight_down","flight_up")
 	advance(Vector3(axis.x,lift,axis.y),dt,Input.is_key_pressed(KEY_SHIFT))
 
-# Subpassos limitados em tempo real, incluindo a fraÃ§Ã£o final de cada quadro. A Ã¡rvore e o relÃ³gio dos efeitos continuam congelados.
+# Subpassos limitados em tempo real, incluindo a fração final de cada quadro. A árvore e o relógio dos efeitos continuam congelados.
 func advance(input:Vector3,dt:float,fast:bool):
 	if free_camera:
 		var direction=drone.global_basis*Vector3(input.x,0.,input.z)+Vector3.UP*input.y
@@ -258,9 +261,9 @@ func move_body(input:Vector3,fast:bool,step:float):
 				update_hint()
 		motion=motion.slide(normal)
 		remaining=hit.get_remainder().slide(normal)
-	# Em passos curtos a gravidade pode deslocar menos que a margem de colisão.
-	if not grounded and not flying and motion.y<=0. and motion.y>-.5:
-		var floor_hit=hero.move_and_collide(Vector3.DOWN*.004,true)
+	# A recuperação de penetração no disco pode omitir o contato por um subpasso.
+	if not grounded and not flying and motion.y<=0. and motion.y> -1.:
+		var floor_hit=hero.move_and_collide(Vector3.DOWN*.015,true,.001,true)
 		if floor_hit and floor_hit.get_normal().y>.68:
 			grounded=true
 			motion.y=0.
@@ -271,10 +274,4 @@ func move_body(input:Vector3,fast:bool,step:float):
 		update_hint()
 
 func update_arm(dt):
-	var rig=hero.camera_rig
-	var offset=Vector3(.55,0.,arm_length)
-	var ray=PhysicsRayQueryParameters3D.create(rig.global_position,rig.to_global(offset),1|WALL_LAYER,[hero.get_rid()])
-	var result=hero.get_world_3d().direct_space_state.intersect_ray(ray)
-	var distance=offset.length()
-	if not result.is_empty():distance=maxf(.26,rig.global_position.distance_to(result.position)-.16)
-	hero.camera.position=offset.normalized()*minf(distance,hero.camera.position.length()+dt*12.)
+	hero.resolve_camera(Vector3(.55,0.,arm_length),dt)

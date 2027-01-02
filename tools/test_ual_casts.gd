@@ -55,4 +55,8 @@ func run():
 			s.interrupt()
 			await physics_frame
 	print("Falhas ",failures)
+	# O mixer de áudio roda em tempo real mesmo com a simulação acelerada.
+	for v in current_scene.find_children("*","AudioStreamPlayer",true,false)+current_scene.find_children("*","AudioStreamPlayer3D",true,false):
+		v.stop()
+	OS.delay_msec(150)
 	quit(failures)

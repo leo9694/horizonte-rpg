@@ -135,4 +135,7 @@ func run():
 	check(e.body.hp<initial,"giro completo")
 	await frames(180)
 	print("Falhas ",fails)
+	# O mixer usa tempo real mesmo durante a simulação acelerada.
+	for voice in a.sounds.get_children():voice.stop()
+	OS.delay_msec(120)
 	quit(fails)

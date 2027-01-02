@@ -17,6 +17,8 @@ var contact
 var shape_cache={}
 var sectors_root=Node3D.new()
 var hero
+@onready var sounds=preload("res://spell_audio.gd").new()
+@onready var projectiles=preload("res://projectile_audio.gd").new()
 var debug
 var distance_update=0.
 var queue=[]
@@ -26,6 +28,9 @@ var collision_view=false
 
 func _ready():
 	hero=$Hero
+	for audio in [sounds,projectiles]:
+		audio.process_mode=Node.PROCESS_MODE_PAUSABLE
+		add_child(audio)
 	process_physics_priority=10
 	hero.process_mode=Node.PROCESS_MODE_PAUSABLE
 	process_mode=Node.PROCESS_MODE_ALWAYS
@@ -70,6 +75,7 @@ func regenerate(value):
 	elapsed=0
 	dungeon_seed=value
 	map=next
+	$Arena.populate(map)
 	navigation.clear()
 	for node in sectors_root.get_children():node.free()
 	loaded.clear()
@@ -80,6 +86,7 @@ func teleport(id):
 	var room=map.find_room(id)
 	if room==null:return
 	last_safe=id
+	hero.pad.target=null
 	if not loaded.has(id):
 		install(id,Builder.new().build(room,cfg,cfg.quality))
 	hero.flight.reset()
@@ -242,16 +249,6 @@ func _physics_process(_delta):
 	if contact.visible:
 		contact.position=landing.position+Vector3.UP*.049
 		contact.basis=Basis(Quaternion(Vector3.UP,landing.normal))
-	var rig=hero.camera_rig
-	var cam=hero.camera
-	var offset=Vector3(.61,maxf(0.,.25-rig.global_position.y+hero.zoom*sin(rig.rotation.x))/maxf(.05,cos(rig.rotation.x)),hero.zoom)
-	offset.y=minf(offset.y,2.5)
-	var origin=rig.global_position
-	var target=rig.to_global(offset)
-	var query=PhysicsRayQueryParameters3D.create(origin,target,1,[hero.get_rid()])
-	var result=get_world_3d().direct_space_state.intersect_ray(query)
-	var length=offset.length()
-	if result:length=maxf(.35,origin.distance_to(result.position)-.26)
-	cam.position=offset.normalized()*length
+
 func _exit_tree():
 	for job in pending.values():WorkerThreadPool.wait_for_task_completion(job.task)

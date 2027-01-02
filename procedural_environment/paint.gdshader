@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://procedural_environment/occlusion.gdshaderinc"
 uniform sampler2D wash : repeat_enable, filter_linear_mipmap;
 uniform int kind=0;
 uniform float wind=1.;
@@ -16,6 +17,9 @@ void vertex(){
 	if(kind==4)VERTEX.z+=.09*sin(TIME*3.+world.y*2.+world.x);
 }
 void fragment(){
+	if (!IN_SHADOW_PASS &&
+			(obscures_actor(VERTEX, VIEW_MATRIX * hero_focus, FRAGCOORD.xy) ||
+			obscures_actor(VERTEX, VIEW_MATRIX * lock_focus, FRAGCOORD.xy))) discard;
 	vec2 p=world.xz+vec2(.34,.87)*world.y;
 	float m=texture(wash,p*.039).r;
 	float v=texture(wash,p*.127+vec2(.1,m*.13)).r;

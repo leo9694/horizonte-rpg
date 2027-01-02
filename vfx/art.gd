@@ -2,6 +2,9 @@ extends RefCounted
 
 # Máscaras originais em escala de cinza. O shader aplica cor, brilho e movimento.
 static func make(kind:String) -> Texture2D:
+	const files={'FIRE': 'Fireball_Texture.png', 'FLAME': 'Flame_Texture.png', 'FROST': 'IceRing_Texture.png', 'ICE': 'IceSpike_Texture.png', 'SEAL': 'Seal.png', 'RING': 'Ring_Texture.png', 'WAVE': 'Shockwave_Ground_Texture.png', 'SMOKE': 'Smoke_Texture.png', 'STAR': 'Star.png', 'ARC': 'Lightning_Texture.png', 'BURN': 'Burn_Mark.png', 'SHIELD': 'Shield.png', 'CONE': 'Shockwave_Cone.png'}
+	var path="res://vfx/"+files.get(kind,"")
+	if files.has(kind) and ResourceLoader.exists(path):return load(path)
 	const N=128
 	var image=Image.create(N,N,false,Image.FORMAT_RGBA8)
 	for y in N:

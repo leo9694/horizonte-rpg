@@ -77,4 +77,6 @@ func run():
 		for j in 30:
 			await physics_frame
 			if j in [7,11,15,20]:await shot(40+i*30+j)
+	h.movement_audio.silence()
+	OS.delay_msec(150)
 	quit(fails)

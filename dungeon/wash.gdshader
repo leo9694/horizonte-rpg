@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
+global uniform vec4 hero_focus;
+global uniform vec4 lock_focus;
 uniform sampler2D pigment:repeat_enable,filter_linear_mipmap;
+global uniform float dungeon_blocked;
 uniform int mode=0;
 uniform float damp=0.0;
 uniform float wear=0.0;
@@ -23,7 +26,30 @@ void vertex(){
 	}
 	if(mode==4)VERTEX.y+=.036*sin(t*1.4+p.x*.9+p.z*.63);
 }
+// Recorte de primeiro plano em coordenadas de tela. O zoom e o tamanho da
+// sala não alteram a faixa visível. Mantém a superfície sob os pés.
+bool dungeon_cover(vec3 view_pos, vec3 world_pos, vec3 normal_world,
+		vec4 actor, vec4 focus, bool locked) {
+	if (actor.w < .5 || focus.z >= -.05 || view_pos.z <= focus.z) return false;
+	float gap = view_pos.z - focus.z;
+	if (world_pos.y < actor.y - .91 && abs(normal_world.y) > .63) return false;
+	if (locked) {
+		vec2 offset = view_pos.xy - focus.xy * (view_pos.z / focus.z);
+		vec2 extent = vec2(1.35,1.68) + vec2(.14,.09)*gap;
+		return length(offset/extent) < 1.;
+	}
+	// Recorte sólido, sem mistura de pixels. Uma obstrução da haste libera
+	// toda a largura, inclusive as extremidades da tela.
+	if (dungeon_blocked > .0 || view_pos.z > -.65) return true;
+	// A haste resolve paredes sólidas. Só detalhes sem colisão precisam
+	// de um recorte estreito ao redor da linha de visão.
+	vec2 delta = view_pos.xy - focus.xy * (view_pos.z / focus.z);
+	return length(delta / vec2(.73,1.12)) < 1.;
+}
 void fragment(){
+	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL,0.)).xyz;
+	if (!IN_SHADOW_PASS && (dungeon_cover(VERTEX,p,wn,hero_focus,VIEW_MATRIX*hero_focus,false) ||
+			dungeon_cover(VERTEX,p,wn,lock_focus,VIEW_MATRIX*lock_focus,true))) discard;
 	if(!FRONT_FACING)NORMAL=-NORMAL;
 	vec3 n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
 	vec2 q=p.xz+p.y*vec2(.57,.93);

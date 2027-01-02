@@ -21,6 +21,7 @@ func run():
 		print(DNA.NAMES[i]," %.3f / %.3f / %.3f"%[arr.front(),arr[arr.size()/2],arr.back()])
 	for bot in current_scene.get_node("Arena").allies+current_scene.get_node("Arena").enemies:
 		bot.set_physics_process(false)
+		bot.position=Vector3(60.,0.,60.)
 	await physics_frame
 	var seen=[]
 	while seen.size()<7:

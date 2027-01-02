@@ -11,10 +11,13 @@ func run():
 	root.add_child(w)
 	current_scene=w
 	var h=w.get_node("Hero")
+	var s=h.spells
 	var a=w.get_node("Arena")
+	for i in 5:
+		if i not in s.codes:s.codes.append(i)
+		s.set_slot(i,i)
 	for bot in a.allies+a.enemies:bot.set_physics_process(false)
 	await frames(8)
-	var s=h.spells
 	h.position=Vector3(0,0,35)
 	h.pad.target=a.enemies[0]
 	h.pad.target.position=h.position+Vector3.FORWARD*12.
@@ -34,8 +37,15 @@ func run():
 		await frames(6)
 		h.body.take_damage(3)
 		await frames(2)
-		check(h.hit_pose.active and h.hit_pose.casting and s.casting and s.pose.clip==s.LIB.get_animation(s.CLIPS[i]) and s.charges.size()==(2 if i==4 else 1),"conjuração em movimento "+str(i))
+		check(h.hit_pose.active and h.hit_pose.casting and s.casting and s.pose.clip==s.LIB.get_animation(s.pose.CLASSIC[i]) and s.charges.size()==(2 if i==4 else 1),"conjuração em movimento "+str(i))
 		Input.action_release(key)
-		await frames(48)
+		for tick in 90:
+			await physics_frame
+			if not s.casting:break
+		check(not s.casting,"fim do gesto "+str(i))
 	Input.action_release("right")
+	# O mixer de áudio roda em tempo real mesmo com a simulação acelerada.
+	for v in current_scene.find_children("*","AudioStreamPlayer",true,false)+current_scene.find_children("*","AudioStreamPlayer3D",true,false):
+		v.stop()
+	OS.delay_msec(150)
 	quit(fails)

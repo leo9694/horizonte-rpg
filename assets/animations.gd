@@ -1,6 +1,6 @@
 extends RefCounted
 
-# O Ãºnico modelo necessÃ¡rio Ã© o UAL (CC0). Compartilhe os clipes entre atores.
+# O único modelo necessário é o UAL (CC0). Compartilhe os clipes entre atores.
 static var combat := AnimationLibrary.new()
 static var air := AnimationLibrary.new()
 static var falls := AnimationLibrary.new()
@@ -28,8 +28,6 @@ static func _static_init():
 				if clip.track_get_type(t)!=Animation.TYPE_ROTATION_3D:clip.remove_track(t)
 			lib.add_animation(gait+d,clip)
 	lib.add_animation("Running",lib.get_animation("Sprint"))
-	for i in CLIPS.size():
-		lib.add_animation(CLIPS[i],casts.get_animation(SOURCES[i]))
 	lib.add_animation("Hit",ap.get_animation("Hit_Chest"))
 	for k in ["Jump","JumpRun","Land","LandRun","Roll","RollRun","RollBack"]:
 		air.add_animation(k,ap.get_animation("Roll" if k.begins_with("Roll") else ("Jump_Land" if k.begins_with("Land") else "Jump_Start")))
@@ -45,3 +43,21 @@ static func _static_init():
 			a.rotation_track_insert_key(t,.3,Quaternion.IDENTITY)
 			hits.add_animation(power+d,a)
 	model.free()
+	# Prioriza os clipes locais sem exigir arquivos do Mixamo em um clone limpo.
+	combat=local_library("combat_mix",combat).duplicate()
+	air=local_library("acrobatics",air)
+	falls=local_library("falls",falls)
+	hits=local_library("reactions",hits)
+	movement=local_library("movement",movement)
+	# Mantém os movimentos locais e usa as conjurações UAL para os gestos de base.
+	for i in CLIPS.size():
+		if combat.has_animation(CLIPS[i]):combat.remove_animation(CLIPS[i])
+		combat.add_animation(CLIPS[i],casts.get_animation(SOURCES[i]))
+	for gesture in ["Surge","Channel","Ritual","Bestow","Reap"]:
+		if not combat.has_animation(gesture):
+			combat.add_animation(gesture,casts.get_animation("Omni01" if gesture=="Ritual" else "Direct2H01"))
+
+static func local_library(key:String,fallback:AnimationLibrary)->AnimationLibrary:
+	var path="res://assets/"+key+".res"
+	if ResourceLoader.exists(path):return load(path)
+	return fallback

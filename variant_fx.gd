@@ -95,6 +95,7 @@ func projectile(start:Vector3,point:Vector3,last:bool,power:int,amount:=-1,lane:
 	var ball:=Node3D.new()
 	add_child(ball)
 	ball.position=start
+	preload("res://projectile_audio.gd").track(ball,g.base,target_group)
 	var sizes=[Vector3(.58,.52,.61),Vector3(.26,.38,.26),Vector3(.52,.45,.55),Vector3(.35,.68,.35),Vector3(.38,1.25,.38),Vector3.ONE*.54]
 	var piece=make_piece(ball,Vector3.ZERO,sizes[g.form]*g.area)
 	piece.quaternion=Quaternion(Vector3.UP,dir)
@@ -193,6 +194,7 @@ func fall(at:Vector3,last:bool,amount:=-1,radius:=-1.):
 		var swarm:=Node3D.new()
 		add_child(swarm)
 		swarm.position=at+Vector3.UP*8.
+		preload("res://projectile_audio.gd").track(swarm,g.base,target_group)
 		if g.form==9:
 			make_piece(swarm,Vector3.ZERO,Vector3.ONE*1.15*g.area)
 			V.glyph(swarm,V.FIRE,Vector3.UP*.43,1.8,Color.WHITE,false,1.6,.14,.74)
@@ -254,7 +256,7 @@ func targets(a:Vector3,b:Vector3,radius:float,can_reward:=true) -> Array:
 func hit_target(target,amount:int,direction:=Vector3.ZERO):
 	if target is BODY:
 		if g.get("hit_mode")==0 and target.hp<target.max_hp*.4:amount=roundi(amount*1.35)
-		target.take_damage(amount,target_group=="magic_targets",direction)
+		target.take_damage(amount,target_group=="magic_targets",direction,g.base)
 	else:target.take_damage(amount)
 
 func deal(a:Vector3,b:Vector3,radius:float,amount:int,can_reward:=true) -> Array:

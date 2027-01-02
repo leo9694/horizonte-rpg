@@ -3,6 +3,8 @@ extends "res://element_state.gd"
 signal damaged(amount:int)
 signal struck(amount:int,direction:Vector3)
 signal player_hit(amount:int)
+signal direct_player_hit(amount:int,lethal:bool)
+signal spell_impact(school:int,amount:int,point:Vector3)
 signal defeated
 signal evaded_attack(a:Vector3,b:Vector3,radius:float)
 var fatal_direction:=Vector3.ZERO
@@ -31,8 +33,8 @@ func incoming(center:Vector3,caster:Vector3,trajectory:=Vector3.ZERO)->Vector3:
 			impulse=(global_position-caster).slide(Vector3.UP)
 	return impulse.normalized()
 
-func take_damage(amount,from_player:=true,direction:=Vector3.ZERO):
-	_apply_damage(roundi(amount*(1.+exposure)),from_player,direction)
+func take_damage(amount,from_player:=true,direction:=Vector3.ZERO,school:=-1):
+	_apply_damage(roundi(amount*(1.+exposure)),from_player,direction,true,school)
 
 func periodic_damage(state:Dictionary):
 	_apply_damage(state.value,state.get("from_player",false),state.get("impact_direction",Vector3.ZERO),false)
@@ -47,14 +49,17 @@ func apply_status(spec:Dictionary,source:Vector3,from_player:=true,direction:=Ve
 func hurt(amount:int):
 	_apply_damage(amount,false)
 
-func _apply_damage(amount:int,from_player:bool,direction:=Vector3.ZERO,direct:=true):
+func _apply_damage(amount:int,from_player:bool,direction:=Vector3.ZERO,direct:=true,school:=-1):
 	if hp<=0 or shield>0 or evading: return
 	if active.has("vigor"):amount=roundi(amount*(1.-active.vigor.value*.01))
 	hp=maxi(0,hp-amount)
 	impact=.25
 	damaged.emit(amount)
 	if direct and amount>0 and hp>0:struck.emit(amount,direction)
-	if from_player and team=="magic_targets" and amount>0:player_hit.emit(amount)
+	if from_player and team=="magic_targets" and amount>0:
+		player_hit.emit(amount)
+		if direct:direct_player_hit.emit(amount,hp==0)
+		if direct and school>=0:spell_impact.emit(school,amount,global_position)
 	if hp==0:
 		fatal_direction=direction
 		remove_from_group(team)

@@ -37,7 +37,7 @@ func run():
 	await frames(32)
 	Input.action_release("back")
 	check(hero.position.z<=22.001 and hero.is_on_floor(),"contenção circular")
-	check(hero.camera.global_position.length()<23.,"câmera dentro do muro")
+	check(is_equal_approx(hero.camera.position.z,hero.zoom),"zoom preservado junto ao muro")
 	hero.position=saved
 	await frames(360)
 	check(a.enemies.any(func(e):return e.casts[0]+e.casts[1]>0),"lançamento da IA")
@@ -90,4 +90,12 @@ func run():
 				total+=1
 	check(bad==0,"geometria %d triângulos, %d inválidos"%[total,bad])
 	print("Falhas ",errors)
+	# Encerra os sons antes de finalizar o mixer em simulação acelerada.
+	for bot in a.allies+a.enemies:
+		bot.charge_audio.stop()
+		bot.movement_audio.silence()
+	for voice in a.sounds.get_children():voice.stop()
+	a.projectiles.silence()
+	hero.movement_audio.silence()
+	OS.delay_msec(150)
 	quit(errors)

@@ -21,11 +21,17 @@ var started:=false
 var rng:=RandomNumberGenerator.new()
 var drops:=[]
 var enemies:=[]
+@onready var feedback=preload("res://impact_feedback.gd").new()
+@onready var sounds=preload("res://spell_audio.gd").new()
+@onready var projectiles=preload("res://projectile_audio.gd").new()
 var spawn_at:Vector3
 @onready var hero=$"../Hero"
 @onready var spells=hero.spells
 
 func _ready():
+	add_child(feedback)
+	add_child(sounds)
+	add_child(projectiles)
 	rng.randomize()
 	spawn_at=hero.position
 	started=spells.arena_match
@@ -51,7 +57,10 @@ func spawn_enemy(i:int,allied:=false):
 		if gene.code in spells.codes: continue
 		enemy.skills.append(gene)
 	add_child(enemy)
-	if not allied:enemy.body.player_hit.connect(spells.bar.damage_number.bind(enemy))
+	if not allied:
+		enemy.body.player_hit.connect(spells.bar.damage_number.bind(enemy))
+		enemy.body.direct_player_hit.connect(feedback.register_hit)
+		enemy.body.spell_impact.connect(sounds.impact)
 	if allied:allies.append(enemy)
 	else:enemies.append(enemy)
 	return enemy
@@ -119,8 +128,9 @@ func _drop_after_death(clip:StringName,entry:Dictionary,rig:Skeleton3D):
 		if not preload("res://death_animation.gd").FALLS.has_animation(String(clip).get_file()):return
 		var hips=rig.find_bone("pelvis")
 		if hips>=0:
-			entry.position=rig.to_global(rig.get_bone_global_pose(hips).origin)
-			entry.position.y=0.
+			if not get_parent().get_meta("dungeon",false):
+				entry.position=rig.to_global(rig.get_bone_global_pose(hips).origin)
+				entry.position.y=0.
 	if circular:entry.position=confine(entry.position)
 	spells.loot.append(entry)
 	show_drop(entry)

@@ -38,3 +38,17 @@ spell_3={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":51),Ob
 spell_4={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":52),Object(InputEventKey,"physical_keycode":4194442)]}
 spell_5={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":53),Object(InputEventKey,"physical_keycode":4194443)]}
 spell_6={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":54),Object(InputEventKey,"physical_keycode":4194444)]}
+
+[shader_globals]
+hero_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lock_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dungeon_blocked={
+"type": "float",
+"value": 0.0
+}

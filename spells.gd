@@ -51,6 +51,7 @@ var queued := -1
 var queue_time := 0.0
 var pose := preload("res://cast_pose.gd").new()
 @onready var hero = get_parent()
+@onready var arena=get_node("../..") if get_node("../..").get_meta("dungeon",false) else get_node_or_null("../../Arena")
 @onready var skeleton: Skeleton3D = $"../XBot/Armature/Skeleton3D"
 @onready var orbit: Node3D = $"../Orbit"
 @onready var camera: Camera3D = $"../Orbit/Camera3D"
@@ -208,10 +209,14 @@ func _physics_process(delta):
 			if Input.is_action_pressed("spell_"+str(slot+1)):
 				charge = minf(max_charge,charge+delta)
 				power = 1 << mini(4,floori(charge*4./max_charge+0.00001))
+				pose.set_charge(charge,max_charge)
 				aura.update_charge(charge*4./max_charge)
 				for socket in charges:
 					socket.get_child(0).scale = Vector3.ONE*(0.19+charge/max_charge*0.18)
 			channeling = charge<max_charge-0.00001 and Input.is_action_pressed("spell_"+str(slot+1))
+			if arena:
+				if channeling:arena.sounds.hold(current.base,charge,max_charge)
+				else:arena.sounds.stop_charge()
 		if channeling:
 			var windup := minf(0.13,(max_charge-charge)*1.6)
 			pose.time = minf(pose.time+delta*current.speed,RELEASE[current.base]-windup)
@@ -221,7 +226,7 @@ func _physics_process(delta):
 				pose.time = maxf(pose.time,RELEASE[current.base])
 		if not released and not channeling and pose.time>=RELEASE[current.base]:
 			_release(point)
-		if released and pose.time>=pose.clip.length:
+		if released and pose.time>=pose.end_at:
 			pose.clip = null
 			casting = false
 			slot = -1
@@ -266,13 +271,13 @@ func _start(i):
 	charge = 0
 	power = 1
 	channeling = true
-	pose.begin(LIB.get_animation(CLIPS[current.base]))
+	pose.begin_skill(current,hero.player)
 	if instant_ready:return
 	aura = preload("res://aura.gd").new()
 	add_child(aura)
 	aura.setup(COLORS[i])
 	if current.base==DNA.DARK:aura.add_black_fire()
-	var sides=HANDS[current.base]
+	var sides=pose.hands
 	for side in sides:
 		var socket := BoneAttachment3D.new()
 		skeleton.add_child(socket)
@@ -287,6 +292,7 @@ func _release(point: Vector3,instant:=false):
 	aim_mark=point
 	danger_time=[.85,.7,.0,.48,.0,.0,0.,1.5][current.base]
 	released = true
+	if arena:arena.sounds.cast(current,global_position,power,true)
 	remaining[slot] = DELAYS[slot]
 	if power==16:
 		var visual=preload("res://vfx/visuals.gd")
@@ -377,6 +383,7 @@ func interrupt():
 	queued=-1
 	queue_time=0.
 	if not casting: return
+	if arena:arena.sounds.stop_charge()
 	if is_instance_valid(aura): aura.queue_free()
 	aura=null
 	for socket in charges:
