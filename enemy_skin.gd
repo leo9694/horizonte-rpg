@@ -1,12 +1,12 @@
 extends RefCounted
 
-const CHARACTER=preload("res://assets/Ch30.glb")
+const CHARACTER="res://assets/Ch30.glb"
 static var skin:Skin
 static var mesh:Mesh
 
 static func install(rig:Skeleton3D):
 	if not skin:
-		var source=CHARACTER.instantiate()
+		var source=load(CHARACTER).instantiate()
 		var original:MeshInstance3D=source.get_node("Armature/Skeleton3D/Ch30")
 		mesh=original.mesh
 		skin=bind_character(original.skin,rig)

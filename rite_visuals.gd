@@ -3,7 +3,7 @@ const V=preload("res://vfx/visuals.gd")
 const DNA=preload("res://skill_dna.gd")
 static var models={}
 
-# Geometria compartilhada entre conjuradores, com cor por vÃ©rtice.
+# Geometria compartilhada entre conjuradores, com cor por vértice.
 static func oval(st:SurfaceTool,p:Vector3,size:Vector3,tint:Color,angle:=0.,axis:=Vector3.ZERO):
 	var sphere=SphereMesh.new()
 	sphere.radial_segments=12

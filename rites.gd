@@ -57,6 +57,7 @@ static func cast(actor,g:Dictionary,start:Vector3,point:Vector3,power:int,target
 		return
 	if g.rite==DNA.Rite.SKULL:
 		fx.global_position=start
+		preload("res://projectile_audio.gd").track(fx,g.base,targets)
 		fx.heading=start.direction_to(point)
 		fx.victim=locked
 		fx.skull_mesh=ART.skull(fx,fx.heading,g.color)
@@ -120,7 +121,7 @@ func strike(a:Vector3,b:Vector3,radius:float,weight:=1.)->int:
 		if target is BODY:
 			if gene.get("hit_mode")==0 and target.hp<target.max_hp*.4:amount=roundi(amount*1.35)
 			var before=target.hp
-			target.take_damage(amount,group=="magic_targets",target.incoming(a,origin,b-a))
+			target.take_damage(amount,group=="magic_targets",target.incoming(a,origin,b-a),gene.base)
 			dealt+=before-target.hp
 			if before>target.hp and gene.get("aspect",0)>=4:
 				var status={"element":"maldição" if gene.aspect==4 else "corrupção","intensity":gene.value,"duration":gene.duration}
@@ -149,6 +150,8 @@ func _physics_process(delta):
 			impact=true
 			break
 	if impact or left<=0. or b.y<0.:
+		var arena=get_tree().current_scene.get_node_or_null("Arena")
+		if arena:arena.projectiles.finish(get_instance_id())
 		var dealt=strike(a,b,gene.radius)
 		if gene.has("shape"):drain(dealt)
 		var world=get_tree().current_scene
@@ -181,6 +184,7 @@ func begin_rite(actor,point:Vector3,locked):
 	heading=origin.direction_to(point)
 	if gene.shape==DNA.Shape.SKULL:
 		global_position=origin
+		preload("res://projectile_audio.gd").track(self,gene.base,group)
 		if gene.has("pattern"):
 			path_length=maxf(.1,origin.distance_to(center))
 			if gene.pattern==1:
@@ -209,6 +213,7 @@ func begin_rite(actor,point:Vector3,locked):
 			var ball=V.glyph(self,V.STAR,origin,.95,gene.color,false,2.)
 			V.glyph(ball,V.RING,Vector3.ZERO,.68,gene.accent,false,2.)
 			var travel=maxf(.12,origin.distance_to(center)/gene.velocity)
+			if origin.distance_to(center)>.1:preload("res://projectile_audio.gd").track(ball,gene.base,group)
 			if gene.has("pattern"):
 				await create_tween().tween_method(func(t:float):ball.position=P.flight(gene,origin,center,t,0.),0.,1.,travel).finished
 			else:await create_tween().tween_property(ball,"position",center,travel).finished

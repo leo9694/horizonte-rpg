@@ -28,48 +28,50 @@ func run():
 	c.position=Vector3(0,1.15,0)
 	w.add_child(c)
 	await wait_steps(4)
+	var initial=s.codes.size()
 	c.rng.seed=2026
 	c.take_damage(50*203)
 	c.collect()
 	var path="user://distribution_%d.cfg"%Time.get_ticks_usec()
 	s.save_path=path
 	s.save_book()
-	s.bag_step=0
-	s.fusion_at=0
+	var saved=s.codes.duplicate()
+	s.codes.clear()
 	s.load_book()
+	test(s.codes==saved,"persistência dos códigos")
 	s.save_path=""
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	c.take_damage(50*797)
 	c.collect()
+	var drops=s.codes.slice(initial)
+	test(drops.size()==1000,"quantidade de drops")
+	var unique={}
 	var solos={}
-	var pairs={}
-	var summons={}
-	var fusions:=0
-	var batch:=0
-	for i in 1000:
-		var code=s.codes[i+DNA.ORIGINALS.size()]
+	var shapes={}
+	var patterns={}
+	for code in drops:
 		var g=DNA.decode(code)
-		test(g==DNA.decode(code),"reprodução")
-		test(g.channel<=4 and g.channel>=2 and (g.damage>0 or g.get("role")==2) and g.cooldown>=DNA.COOLDOWN_SCALE,"limites")
-		if g.base==5:
-			summons[g.role]=true
-			if g.has("partner"):
-				batch+=1
-				fusions+=1
-				test(g.partner.base<5,"fusão sem recursão")
-		elif g.extra>=0:
-			batch+=1
-			fusions+=1
-			pairs[g.form*15+g.partner.form]=g
-			test(g.partner.form in DNA.AFFINITY[g.form] and g.status.element!=g.partner.status.element,"par inválido")
-		else:
+		test(not unique.has(code),"drop duplicado")
+		unique[code]=true
+		test(g.code==code and g==DNA.decode(code),"reprodução")
+		test(code>=DNA.PATTERN_DNA and g.extra==-1 and not g.has("partner"),"DNA sem fusão")
+		test(g.channel>=2 and g.channel<=4 and g.cooldown>=DNA.COOLDOWN_SCALE,"tempos")
+		test(g.damage==0 if g.base==DNA.LIGHT else g.damage>0,"dano por classe")
+		test(g.pattern in [0,1,2] and g.hit_mode in [0,1,2],"padrão de ataque")
+		patterns[[g.base,g.pattern]]=true
+		if g.base in [DNA.LIGHT,DNA.DARK]:
+			var light=g.base==DNA.LIGHT
+			test(g.shape in range(0,4) if light else g.shape in range(4,8),"forma do rito")
+			test(g.aspect in range(0,3) if light else g.aspect in range(3,6),"aspecto do rito")
+			shapes[[g.shape,g.aspect]]=true
+		elif g.base in range(5):
 			test(g.form/3==g.base and g.trait_id in DNA.FORMS[g.form][4],"forma inválida")
-			solos[str(g.form)+g.trait_id]=g
-		if i%5==4:
-			test(batch==1,"lote "+str(i))
-			batch=0
-	print("Fusões ",fusions," variantes ",1000-fusions," perfis ",solos.size()," pares ",pairs.size())
-	test(fusions==200 and summons.is_empty() and solos.size()==30 and pairs.size()>=25,"cobertura")
+			# O dano exato abaixo pressupõe um disparo. test_patterns cobre as salvas.
+			if g.pattern==0:solos[[g.form,g.trait_id]]=g
+		else:
+			test(false,["classe inativa",g.base])
+	print(drops.size()," variantes, ",solos.size()," perfis, ",shapes.size()," combinações de rito, ",patterns.size()," pares de classe e padrão")
+	test(solos.size()==30 and shapes.size()==24 and patterns.size()==21,"cobertura")
 	c.remove_from_group("magic_targets")
 	c.visible=false
 	var victim=Victim.new()
@@ -91,7 +93,7 @@ func run():
 			shown.append(g.form)
 		if g.get("form")==14 and g.trait_id=="focus":
 			victim.position=s.hero.position+Vector3(0,1.06,-1.)
-			neighbor.position=s.hero.position+Vector3(g.zone+.5,1.06,0)
+			neighbor.position=s.hero.position+Vector3((g.zone+g.radius)*.5,1.06,0)
 		else:
 			victim.position=Vector3(0,1.15,0)
 			neighbor.position=Vector3(3.55,1.15,0)
@@ -102,8 +104,14 @@ func run():
 		Input.action_press("spell_1")
 		await wait_steps(4)
 		Input.action_release("spell_1")
-		test(s.pose.clip==(s.hero.player.get_animation("death/Magic2H") if g.base==2 else s.LIB.get_animation(s.CLIPS[g.base])),"gesto")
-		while not s.released: await physics_frame
+		test(s.pose.gesture==s.pose.select_gesture(g) and s.pose.clip!=null,"gesto")
+		for frame in 120:
+			if s.released:break
+			await physics_frame
+		if not s.released:
+			test(false,["disparo",g.code])
+			quit(errors)
+			return
 		if visual:
 			await wait_steps([22,5,6,14,16][g.base])
 			await RenderingServer.frame_post_draw
@@ -115,12 +123,13 @@ func run():
 			s.bar.close_book()
 		var extra_time:float=g.get("interval",.1)*g.get("repeats",1)
 		await wait_steps(maxi(90,ceili(60*(extra_time+.58))) if not visual else 75)
-		var expected=g.damage+g.bonus
-		if g.has("form"):
-			if g.trait_id=="chain": test(neighbor.damage==g.secondary,["salto",g.name,neighbor.damage])
-			else: expected+=g.secondary*g.repeats
-		if g.get("form")==14 and g.trait_id=="focus":
-			test(neighbor.damage==g.damage,"borda sem bônus")
+		var expected=g.damage
+		if g.hit_mode==1:expected+=maxi(1,roundi(g.damage*.24))
+		# A onda extra também alcança a borda, mas o bônus de foco só atinge o centro.
+		if g.form==14 and g.trait_id=="focus":
+			test(neighbor.damage==expected,["borda sem bônus de foco",g.code,expected,neighbor.damage])
+		if g.trait_id=="chain":test(neighbor.damage==g.secondary,["salto",g.name,neighbor.damage])
+		else:expected+=g.secondary*g.repeats
 		if not visual: test(victim.damage==expected,[g.name,g.get("trait_id"),expected,victim.damage])
 	await wait_steps(280 if not visual else 150)
 	print("Falhas ",errors)

@@ -9,6 +9,7 @@ var affected:Dictionary={}
 var force:=1.
 var area:=1.
 var variant:=false
+var school:=-1
 func configure(kind:int,amount:int,scale_factor:float,hybrid:bool):
 	force=float(amount)/preload("res://skill_dna.gd").DAMAGE[kind]
 	area=scale_factor
@@ -34,7 +35,7 @@ func damage(a: Vector3,b: Vector3,radius,amount):
 			var direction=Vector3.ZERO
 			if target is BODY:
 				direction=target.incoming(a,caster_position,b-a)
-				target.take_damage(roundi(amount*force),true,direction)
+				target.take_damage(roundi(amount*force),true,direction,school)
 			else:target.take_damage(roundi(amount*force))
 			if not status.is_empty() and target.has_method("apply_status") and not affected.has(target):
 				affected[target]=true
@@ -52,6 +53,7 @@ func fire(id:int,color:Color,origin:Vector3,start:Vector3,point:Vector3,power:in
 			await get_tree().create_timer([0.067,0.067,0.0,0.12,0.16][id],false,true).timeout
 		var part := get_script().new() as Node3D
 		part.status=status
+		part.school=id
 		part.caster_position=origin
 		part.affected=affected
 		part.force=force
@@ -88,6 +90,7 @@ func projectile(id:int,color:Color,start:Vector3,point:Vector3,final_power:int):
 	var ball:=Node3D.new()
 	add_child(ball)
 	ball.position=start
+	preload("res://projectile_audio.gd").track(ball,id,"magic_targets")
 	var fireball:=id==0
 	if fireball:
 		V.glyph(ball,V.FLAME if variant else V.FIRE,Vector3.ZERO,.85,color if variant else Color.WHITE,false,3.,.09,1.,.45)
@@ -227,8 +230,6 @@ func lightning(color:Color,spot:Vector3,accent:bool):
 	V.motes(self,spot,color,1,32,2.8*area,.45)
 	if accent:
 		V.flash(self,spot+Vector3.UP,color,6.,4.,.24)
-		var hero=get_tree().current_scene.get_node_or_null("Hero")
-		if hero and hero.has_method("shake"): hero.shake(.042)
 	damage(spot,spot+Vector3.UP*10,2.8*area,75)
 	await get_tree().create_timer(.53).timeout
 	queue_free()

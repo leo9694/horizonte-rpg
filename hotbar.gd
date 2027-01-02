@@ -676,7 +676,7 @@ func draw_hud():
 	txt(32,109,"Proteção  %.1f s"%life.shield if life.shield>0 else life.effect_text,17,INK,620,0,true)
 	if spells.reduced_effects:txt(32,135,"F3  ·  Efeitos leves",15,INK,230,0,true)
 	var arena=hero.get_parent().get_node_or_null("Arena")
-	if arena:
+	if arena and not hero.get_parent().get_meta("dungeon",false):
 		var count=arena.allies.size()+int(life.hp>0)
 		txt(size.x-282,46,"Seu time   %d / 3"%count,18,Color("8edfff"),127,2,true)
 		txt(size.x-141,46,"Rivais   %d / %d"%[arena.enemies.size(),arena.SPAWNS.size()],18,Color("ffa590"),114,2,true)

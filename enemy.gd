@@ -2,14 +2,13 @@ extends CharacterBody3D
 
 const DNA=preload("res://skill_dna.gd")
 const V=preload("res://vfx/visuals.gd")
-const CLIPS=preload("res://spells.gd").CLIPS
 const RELEASE=preload("res://spells.gd").RELEASE
-static var LIB:AnimationLibrary=preload("res://assets/animations.gd").combat
 var hit_pose=preload("res://hit_pose.gd").new()
 var steps=preload("res://lock_steps.gd").new()
 const BODY=preload("res://combat_body.gd")
 const CAST=preload("res://variant_fx.gd")
 var arena
+var undead=false
 var allied:=false
 var opponent
 var target_group:="hero_hitbox"
@@ -59,8 +58,19 @@ var anger:=0.
 @onready var model:Node3D=$YBot
 @onready var anim:AnimationPlayer=$YBot/AnimationPlayer
 @onready var rig:Skeleton3D=$YBot/Armature/Skeleton3D
+@onready var movement_audio=preload("res://movement_audio.gd").new()
+@onready var charge_audio=AudioStreamPlayer3D.new()
+var airborne:=0.
 
 func _ready():
+	add_child(movement_audio)
+	movement_audio.spatialize(arena.hero.get_node("Orbit/Listener"),allied)
+	charge_audio.position.y=1.3
+	charge_audio.unit_size=10.
+	charge_audio.max_distance=38.
+	charge_audio.panning_strength=1.18
+	charge_audio.attenuation_filter_db=-6.
+	add_child(charge_audio)
 	home=position
 	side=1. if number%2==0 else -1.
 	body.setup(self,"hero_hitbox" if allied else "magic_targets",240)
@@ -74,10 +84,14 @@ func _ready():
 			mesh.material_override=blue
 		model.rotation.y=PI
 	else:
-		var red=StandardMaterial3D.new()
-		red.albedo_color=Color("c43242")
-		for mesh in model.find_children("*","MeshInstance3D",true,false):mesh.material_override=red
-		model.rotation.y=PI
+		if undead:_dress()
+		elif ResourceLoader.exists("res://assets/Ch30.glb"):
+			preload("res://enemy_skin.gd").install(rig)
+		else:
+			var red=StandardMaterial3D.new()
+			red.albedo_color=Color("c43242")
+			for mesh in model.find_children("*","MeshInstance3D",true,false):mesh.material_override=red
+			model.rotation.y=PI
 		body.add_to_group("enemy_hitbox")
 	body.damaged.connect(_hit)
 	body.defeated.connect(_die)
@@ -104,6 +118,8 @@ func _ready():
 	collision_layer=2
 	collision_mask=3
 
+func _dress():pass
+
 func _hit(_amount):
 	chasing=true
 	anger=6.
@@ -111,6 +127,7 @@ func _hit(_amount):
 
 func _die():
 	flight.reset()
+	movement_audio.silence()
 	hit_pose.active=false
 	steps.active=false
 	_cancel()
@@ -122,11 +139,12 @@ func _die():
 	title.hide()
 	text.hide()
 	team_ring.hide()
-	position.y=0.
+	if not undead:position.y=0.
 	preload("res://death_animation.gd").play(anim,model,body.fatal_direction)
 	anim.animation_finished.connect(func(_clip):queue_free(),CONNECT_ONE_SHOT)
 
 func _cancel():
+	charge_audio.stop()
 	pose.clip=null
 	cast_index=-1
 	if is_instance_valid(aura):aura.queue_free()
@@ -137,6 +155,8 @@ func _cancel():
 func retreat():
 	flight.reset()
 	stamina=MAX_STAMINA
+	movement_audio.silence()
+	airborne=0.
 	_cancel()
 	chasing=false
 	anger=0.
@@ -150,6 +170,7 @@ func retreat():
 	body.hp=body.max_hp
 
 func _physics_process(delta):
+	if delta<=0.:return
 	body.tick(delta)
 	if body.hp<=0:return
 	rethink-=delta
@@ -191,7 +212,7 @@ func _physics_process(delta):
 	velocity=desired*body.speed_factor+body.push
 	# Acompanhar o alvo em voo sem reagir a saltos comuns.
 	var pursuit=chasing and not frozen and destination.y>1.5
-	if pursuit:flight.flying=true
+	if pursuit and not undead:flight.flying=true
 	if flight.flying and not frozen:
 		var altitude=destination.y if pursuit else -.5
 		var climb=clampf((altitude-position.y)*2.,-8.,8.)
@@ -201,11 +222,12 @@ func _physics_process(delta):
 	else:
 		flight.stop()
 		velocity.y=-1. if is_on_floor() else minf(-1.,get_real_velocity().y-16.*delta)
+	var previous_position=global_position
 	move_and_slide()
 	if flight.flying and is_on_floor() and not pursuit:flight.stop()
 	flight.after_move(self,delta)
 	if arena.circular:position=arena.confine(position)
-	else:
+	elif not undead:
 		position.x=clampf(position.x,-97,97)
 		position.z=clampf(position.z,-97,97)
 	hit_pose.update_hit(delta,dodge_left>0.,cast_index>=0,chasing)
@@ -216,6 +238,15 @@ func _physics_process(delta):
 	elif actual.length()>2.: clip="move/Sprint"
 	elif actual.length()>.1: clip="move/Walk"
 	if anim.current_animation!=clip:anim.play(clip,.14)
+	var speed=(global_position-previous_position).slide(Vector3.UP).length()/maxf(.00001,delta)
+	if not is_on_floor():
+		if airborne==0. and velocity.y>1.:movement_audio.action("pulo")
+		airborne+=delta
+	else:
+		if airborne>.1:movement_audio.action("pouso")
+		airborne=0.
+	var moving=is_on_floor() and dodge_left<=0. and not frozen
+	movement_audio.stride(delta,clip.trim_prefix("move/"),anim,true,steps.phase,minf(speed,actual.length()) if moving else 0.)
 	anim.speed_scale=body.speed_factor*(1.32 if dodge_left>0 else (.76 if clip=="move/Sprint" else 1.))
 	var pixels:=clampf((global_position.distance_to(arena.hero.global_position)+4.)*.00036,.0038,.0078)
 	text.pixel_size=pixels
@@ -336,6 +367,7 @@ func _consider_dodge(delta:float,distance:float):
 	if arena.outside(position+escape*3.): escape=-escape
 	dodge_dir=escape
 	dodge_left=.37
+	movement_audio.action("rolamento")
 	dodge_cooldown=arena.rng.randf_range(2.6,4.)
 	dodges+=1
 	reaction=-1.
@@ -350,6 +382,9 @@ func _choose_tier(distance:float) -> int:
 	if shots_since_heavy>=3 and distance>=6.: return arena.rng.randi_range(2,4)
 	return 1 if (casts[0]+casts[1])%2==0 else 0
 
+func _start_gesture(gene:Dictionary):
+	pose.begin_skill(gene,anim)
+
 func _begin_cast():
 	cast_serial+=1
 	planned_tier=_choose_tier(global_position.distance_to(opponent.global_position))
@@ -358,7 +393,8 @@ func _begin_cast():
 	charge=0.
 	power=1
 	var gene:Dictionary=skills[cast_index]
-	pose.begin(LIB.get_animation(CLIPS[gene.base]))
+	arena.sounds.spatial_charge(self,gene.base,0.,_hold_time(gene))
+	_start_gesture(gene)
 	mark=opponent.body.global_position
 	warning=Node3D.new()
 	add_child(warning)
@@ -370,20 +406,21 @@ func _begin_cast():
 	_update_warning(gene)
 	orb=BoneAttachment3D.new()
 	rig.add_child(orb)
-	var hands=preload("res://assets/animations.gd").HANDS[gene.base]
+	var hands=pose.hands
 	orb.bone_name="hand_"+hands[0]
 	preload("res://magic_fx.gd").orb(orb,gene.color,.12,gene.base==DNA.DARK)
 	if hands.size()==2:
 		second_orb=BoneAttachment3D.new()
 		rig.add_child(second_orb)
 		second_orb.bone_name="hand_"+hands[1]
-		preload("res://magic_fx.gd").orb(second_orb,gene.color,.12)
+		preload("res://magic_fx.gd").orb(second_orb,gene.color,.12,gene.base==DNA.DARK)
 	aura=preload("res://aura.gd").new()
 	add_child(aura)
 	aura.setup(gene.color,false)
 	if gene.base==DNA.DARK:aura.add_black_fire()
 
 func _update_warning(gene:Dictionary):
+	pose.aim=mark
 	if warning.get_child_count()==3:
 		var count=maxi(3,power)
 		for i in 3:
@@ -394,9 +431,12 @@ func _update_warning(gene:Dictionary):
 			ring.global_position=PATTERN.zone_center(gene,global_position,mark,idx,count)
 			ring.scale=Vector3.ONE*gene.radius*2.25*PATTERN.radius_scale(gene,idx,count)
 		return
-	warning.global_position=Vector3(mark.x,.05,mark.z) if gene.base not in [4,5,DNA.LIGHT] and gene.get("rite")!=DNA.Rite.HARVEST else global_position+Vector3.UP*.05
+	warning.global_position=Vector3(mark.x,global_position.y+.05 if undead else .05,mark.z) if gene.base not in [4,5,DNA.LIGHT] and gene.get("rite")!=DNA.Rite.HARVEST else global_position+Vector3.UP*.05
 	var width:float=sqrt(float(power)) if gene.base<3 else 1.
 	warning.scale=Vector3.ONE*gene.radius*2.25*width
+
+func _hold_time(gene:Dictionary)->float:
+	return maxf(.58,planned_tier*gene.channel/4.)
 
 func _animate_cast(delta:float,distance:float):
 	var gene:Dictionary=skills[cast_index]
@@ -404,27 +444,31 @@ func _animate_cast(delta:float,distance:float):
 	pose.time+=delta*gene.speed
 	if not released:
 		charge+=delta
+		pose.set_charge(charge,gene.channel)
 		var fraction:=minf(1.,charge/gene.channel)
 		var tier:=mini(planned_tier,floori(fraction*4.+.00001))
 		power=1<<tier
 		aura.update_charge(4.*fraction)
 		orb.get_child(0).scale=Vector3.ONE*(.22+fraction*.48)
-		if gene.base in [2,4,DNA.LIGHT]:second_orb.get_child(0).scale=orb.get_child(0).scale
+		if pose.two_hands:second_orb.get_child(0).scale=orb.get_child(0).scale
 		if distance<selected_range.x*.62 or distance>selected_range.y+2.:
 			planned_tier=tier
-		var hold:=maxf(.58,planned_tier*gene.channel/4.)
+		var hold:=_hold_time(gene)
+		arena.sounds.spatial_charge(self,gene.base,charge,hold)
 		if charge<hold:
 			pose.time=minf(pose.time,frame-.13)
 			if charge<hold-.29:mark=opponent.body.global_position
 		_update_warning(gene)
 	if not released and pose.time>=frame:
 		released=true
+		charge_audio.stop()
+		arena.sounds.cast(gene,global_position,power,false,allied)
 		casts[cast_index]+=1
 		last_power=power
 		shots_since_heavy=0 if power>=4 else shots_since_heavy+1
 		ready_in[cast_index]=gene.cooldown
 		var start=orb.global_position
-		if preload("res://assets/animations.gd").HANDS[gene.base].size()==2:
+		if pose.two_hands:
 			start=start.lerp(second_orb.global_position,.5)
 			second_orb.queue_free()
 		orb.queue_free()
@@ -436,7 +480,7 @@ func _animate_cast(delta:float,distance:float):
 			_launch(gene.partner,start,floori(sqrt(power)))
 			if cast_index<0: return
 		next_slot=1-cast_index
-	if released and pose.time>=pose.clip.length:
+	if released and pose.time>=pose.end_at:
 		_cancel()
 		delay=1.35
 

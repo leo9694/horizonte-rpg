@@ -56,6 +56,7 @@ func run():
 	await frames(30)
 	print("esquivas ",e.dodges," trajeto ",before," até ",e.position)
 	check(e.dodges==1 and absf(e.position.x)>1.5,"sai da trajetória")
+	check(e.movement_audio.previous.has("rolamento"),"som de esquiva")
 	Input.action_release("spell_3")
 	await frames(64)
 	check(e.body.hp==e.body.max_hp,"evitou o feixe")
@@ -67,9 +68,11 @@ func run():
 	e.delay=0.
 	await frames(14)
 	check(e.cast_index==0 and e.planned_tier>=1 and e.charge>0,"decide canalizar")
+	check(e.charge_audio.playing,"carga espacial da IA")
 	e.body.apply_status({"element":"gelo","intensity":18,"duration":.4},hero.position)
 	await frames(3)
 	check(e.cast_index==-1 and not is_instance_valid(e.aura),"interrupção")
+	check(not e.charge_audio.playing,"interrupção silencia a carga")
 	e.delay=9.
 	await frames(30)
 	for tier in 5:
@@ -97,4 +100,8 @@ func run():
 	check(hero.body.hp==0 and e.cast_index<0,"derrota por feixe canalizado")
 	await frames(210)
 	print("Falhas ",fails)
+	# Libera os canais antes de encerrar o mixer, inclusive com --fixed-fps.
+	for voice in current_scene.get_node("Arena").sounds.get_children():voice.stop()
+	for bot in arena.enemies+arena.allies:bot.movement_audio.silence()
+	OS.delay_msec(120)
 	quit(fails)

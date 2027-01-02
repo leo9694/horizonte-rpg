@@ -98,4 +98,12 @@ func run():
 	await frames(300)
 	check(bots.any(func(b):return is_instance_valid(b) and b.cast_serial>0),"ataques automáticos")
 	print("Falhas ",fails)
+	# Libera os canais antes de encerrar o mixer, inclusive com --fixed-fps.
+	var final_arena=current_scene.get_node("Arena")
+	final_arena.projectiles.silence()
+	for voice in final_arena.sounds.get_children():voice.stop()
+	for bot in final_arena.enemies+final_arena.allies:
+		bot.movement_audio.silence()
+		bot.charge_audio.stop()
+	OS.delay_msec(120)
 	quit(fails)

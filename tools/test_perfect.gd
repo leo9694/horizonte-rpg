@@ -78,4 +78,6 @@ func run():
 	check(s.instant_ready,"recarga não gasta bônus")
 	h.body.hurt(9999)
 	check(not s.instant_ready,"morte limpa bônus")
+	for voice in w.get_node("Arena").sounds.get_children():voice.stop()
+	OS.delay_msec(120)
 	quit(fails)

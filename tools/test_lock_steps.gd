@@ -33,6 +33,8 @@ func run():
 	h.pad.target.position=h.position+Vector3(0,0,-8)
 	h.steps.modification_processed.connect(sample)
 	var s=h.spells
+	if 2 not in s.codes:s.codes.append(2)
+	s.set_slot(2,2)
 	for keys in [["right"],["left"],["back"],["right","back"],["left","forward"]]:
 		for k in keys:Input.action_press(k)
 		await frames(36)
@@ -48,11 +50,14 @@ func run():
 	Input.action_press("left")
 	Input.action_press("spell_3")
 	await frames(30)
-	check(s.charges.size()==2 and s.pose.clip==h.player.get_animation("death/Magic2H"),"feixe com duas mãos")
+	check(s.charges.size()==2 and s.pose.clip==s.LIB.get_animation("Direct2H01"),"feixe com duas mãos")
 	Input.action_release("spell_3")
 	await frames(50)
 	Input.action_release("left")
 	h.pad.target=null
 	await frames(12)
 	check(not h.steps.active,"retorno à movimentação livre")
+	h.movement_audio.silence()
+	for voice in a.sounds.get_children():voice.stop()
+	OS.delay_msec(150)
 	quit(fails)
