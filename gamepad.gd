@@ -20,7 +20,7 @@ func bind(action,event):
 	if not InputMap.action_has_event(action,event):InputMap.action_add_event(action,event)
 
 func setup():
-	var buttons={"target_lock":LOCK_BUTTON,"jump":JOY_BUTTON_A,"spell_1":JOY_BUTTON_RIGHT_SHOULDER,"spell_2":JOY_BUTTON_LEFT_SHOULDER,"spell_5":JOY_BUTTON_Y}
+	var buttons={"flight_up":JOY_BUTTON_A,"flight_toggle":JOY_BUTTON_X,"flight_down":JOY_BUTTON_LEFT_STICK,"target_lock":LOCK_BUTTON,"jump":JOY_BUTTON_A,"spell_1":JOY_BUTTON_RIGHT_SHOULDER,"spell_2":JOY_BUTTON_LEFT_SHOULDER,"spell_5":JOY_BUTTON_Y}
 	for action in buttons:
 		var e=InputEventJoypadButton.new()
 		e.button_index=buttons[action]
@@ -138,7 +138,7 @@ func camera_step(hero,delta):
 	if not has_target():
 		target=null
 		rig.rotation.y=wrapf(rig.rotation.y-stick.x*3.85*delta,-PI,PI)
-		rig.rotation.x=clampf(rig.rotation.x-stick.y*2.65*delta,-1.2,.55)
+		rig.rotation.x=hero.limit_pitch(rig.rotation.x-stick.y*2.65*delta)
 		return
 	var offset=target.body.global_position-rig.global_position
 	var distance=Vector2(offset.x,offset.z).length()
@@ -150,4 +150,4 @@ func camera_step(hero,delta):
 	var pitch=atan2(offset.y,maxf(distance,2.2))-.055
 	var weight=1.-exp(-21.*delta)
 	rig.rotation.y=wrapf(lerp_angle(rig.rotation.y,yaw,weight),-PI,PI)
-	rig.rotation.x=lerpf(rig.rotation.x,clampf(pitch,-1.2,.55),weight)
+	rig.rotation.x=lerpf(rig.rotation.x,hero.limit_pitch(pitch),weight)

@@ -28,11 +28,12 @@ func run():
 	await scene_changed
 	await frames(4)
 	tap(JOY_BUTTON_DPAD_DOWN)
-	tap(JOY_BUTTON_DPAD_UP)
+	if not OS.get_cmdline_user_args().has("--garcas"):tap(JOY_BUTTON_DPAD_UP)
 	await shot("menu")
 	tap(JOY_BUTTON_A)
 	await scene_changed
 	var a=current_scene.get_node("Arena")
+	check(a.circular==OS.get_cmdline_user_args().has("--garcas"),"arena escolhida no controle")
 	var h=a.hero
 	var s=h.spells
 	var bar=s.bar

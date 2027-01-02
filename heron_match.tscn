@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://arena_match.tscn" id="1"]
+[ext_resource type="Script" path="res://procedural_environment/sanctuary.gd" id="2"]
+
+[ext_resource type="Script" path="res://procedural_environment/inspect.gd" id="3"]
+
+[sub_resource type="CylinderShape3D" id="disk"]
+radius = 23.0
+height = 1.0
+
+[node name="World" instance=ExtResource("1")]
+metadata/herons = true
+
+[node name="Collision" parent="Ground" index="0"]
+shape = SubResource("disk")
+
+[node name="Meadow" parent="Ground" index="1"]
+visible = false
+
+[node name="Scenery" parent="." index="3"]
+script = ExtResource("2")
+
+[node name="Inspection" type="CanvasLayer" parent="."]
+script = ExtResource("3")

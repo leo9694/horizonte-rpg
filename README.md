@@ -1,6 +1,55 @@
 # Horizonte RPG
 
-## Arena 3×3
+## Arenas 3×3
+
+Escolha **Arena Plana 3×3** ou **Arena das Garças 3×3** com as setas, W/S,
+controle ou mouse. Confirme com Enter, A ou clique. Para trocar de cenário,
+volte ao menu pela pausa e inicie outra partida.
+
+### Voo em combate
+
+Segure **E** para decolar e continuar subindo. **F** (X no controle) alterna o voo.
+No ar, segure **Espaço ou E** (A) para subir e **Ctrl ou Q** (L3) para descer.
+Use WASD ou o analógico esquerdo para voar na direção da câmera. Solte os comandos
+para pairar ou pressione **G** para cair. Tocar o chão encerra o voo.
+No chão, Espaço continua sendo esquiva e Q continua sendo salto.
+
+Planar e pairar são gratuitos e permitem recuperar estamina. Segure **Shift**
+(B) enquanto se move para acelerar. A aceleração consome 20 pontos de
+estamina por segundo. Ao esgotar a barra, você volta a planar. Solte e
+pressione o acelerador novamente para usar a estamina recuperada.
+
+### Voo com o tempo parado
+
+Em qualquer arena, **F4** congela o combate e mantém a física do personagem.
+Use WASD para caminhar. Pressione Espaço ou E para decolar. Ao soltar os
+comandos no ar, você paira. O voo mantém a respiração e combina a pose de repouso com o pouso.
+Braços, pernas, tornozelos e inclinação são ajustados em tempo real.
+
+| Comando | Ação |
+| --- | --- |
+| Mouse e roda | Olhar ao redor e ajustar a distância da câmera do herói |
+| W, A, S, D | Andar ou voar em relação à câmera |
+| Espaço ou E | Decolar e subir |
+| Ctrl ou Q | Descer e pousar no contato com o solo |
+| G | Desligar a sustentação e cair com a gravidade |
+| Shift | Acelerar |
+| C | Alternar entre o herói e a câmera livre, sem física |
+| Alt | Segurar para usar o cursor e clicar no botão de câmera |
+| H | Mostrar ou ocultar as instruções |
+| F4 ou Esc | Encerrar a exploração e retomar o combate na posição anterior |
+
+A câmera livre deixa o personagem imóvel, inclusive no ar. Ao voltar para o
+herói, a velocidade e o estado de voo são preservados. O modo de exploração
+usa colisões do chão e dos combatentes. Na Arena das Garças, também considera
+a arquitetura de pedra, as estátuas e o relevo. Plantas, bandeiras, água e
+ornamentos finos são decorativos. As colisões extras não alteram as partidas.
+
+Para validar, execute godot --headless --fixed-fps 60 -s tools/test_flight.gd.
+
+Na Arena das Garças, F8 pausa o combate e abre o inspetor. Consulte o
+[guia do ambiente procedural](procedural_environment/README.md).
+
 
 O jogo reúne o menu de Arena, o jogador com dois aliados contra três inimigos,
 o renascimento em seis segundos e a coleta automática de habilidades. A partida começa
@@ -46,24 +95,24 @@ variantes procedurais, fusões e invocações.
 
 ## Como executar
 
-O repositório inclui o código, as cenas, os shaders, os testes e a Universal Animation
-Library de Quaternius (CC0). Os modelos Mixamo e os arquivos do pacote de magias
-são instalados localmente, com as respectivas permissões de uso.
+No Windows, abra `Jogar.cmd` para preparar o Godot e iniciar a partida.
+Com o Godot 4.7.2 instalado, também é possível abrir `project.godot` e pressionar F5.
 
-1. Instale o Godot 4.7.2 e Python 3.10 ou superior.
-2. Coloque os modelos Mixamo `X Bot.fbx` e `Y Bot.fbx` e o arquivo
-   `Human Spellcasting Animations FREE.zip` em Downloads. Use os modelos com
-   esqueleto e o pacote com animações HumanF em FBX e texturas de magia.
-3. Na raiz do projeto, execute o comando abaixo. O instalador importa os arquivos
-   e gera as quatro bibliotecas de animação para os dois personagens.
+O esqueleto do jogador e dos magos é o UAL de Quaternius (CC0).
+Os cinco FBX de Human Spellcasting Animations FREE e a biblioteca convertida
+`assets/spells/ual_casts.res` ficam em `assets/spells/`. A biblioteca contém
+os gestos de Chama, Gelo, Feixe, Trovão e Pulso e três variações para
+Invocação (arquivada), Luz e Escuridão. As pernas continuam usando a pose de
+locomoção ou voo durante a conjuração.
+
+Para reconstruir a biblioteca após alterar os FBX, execute na raiz do projeto
+com o Godot disponível no PATH.
 
 ```sh
-python tools/instalar.py --godot godot
+godot --headless --import
+godot --headless -s tools/ual_casts.gd
+godot --headless --fixed-fps 60 -s tools/test_ual_casts.gd
 ```
-
-Se o Godot estiver fora do PATH, substitua o segundo `godot` pelo caminho completo
-do executável entre aspas. Use `--source "pasta"` para indicar outra pasta de recursos.
-Abra `project.godot` no editor e pressione F5.
 
 ## Controles
 
@@ -82,11 +131,7 @@ A área jogável mede 192 × 192 m. As árvores e montanhas além da borda são 
 A cena world.tscn instancia player.tscn. Selecione Hero para ajustar velocidades,
 impulso do salto e sensibilidade da câmera no inspetor.
 
-O X Bot usa os materiais do FBX original. A biblioteca movement.res contém quatro
-clipes da Universal Animation Library de Quaternius adaptados ao esqueleto Mixamo.
-O Godot remove o sufixo Loop dos nomes na importação. Para regenerar a biblioteca
-após importar os arquivos, execute o Godot na pasta do projeto com
-`--headless -s tools/retarget.gd`. A licença da UAL está em assets/UAL-license.txt.
+A licença da UAL está em `assets/UAL-license.txt`.
 
 ## Magias
 

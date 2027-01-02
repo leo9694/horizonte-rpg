@@ -1,6 +1,7 @@
 extends Node3D
 
-const CLIPS = ["Fire","Ice","Direct2H01","Lightning","Pulse","Lightning","Pulse","Fire"]
+const CLIPS = preload("res://assets/animations.gd").CLIPS
+const HANDS = preload("res://assets/animations.gd").HANDS
 const DNA = preload("res://skill_dna.gd")
 const RELEASE = DNA.PREP
 const SAVE = "user://spellbook_v1.cfg"
@@ -265,19 +266,19 @@ func _start(i):
 	charge = 0
 	power = 1
 	channeling = true
-	pose.begin(hero.player.get_animation("death/Magic2H") if current.base==2 else LIB.get_animation(preload("res://rite_visuals.gd").cast_clip(current) if current.has("rite") else CLIPS[current.base]))
+	pose.begin(LIB.get_animation(CLIPS[current.base]))
 	if instant_ready:return
 	aura = preload("res://aura.gd").new()
 	add_child(aura)
 	aura.setup(COLORS[i])
 	if current.base==DNA.DARK:aura.add_black_fire()
-	var sides=["Left","Right"] if current.base in [2,4,DNA.LIGHT] else ["Right"]
+	var sides=HANDS[current.base]
 	for side in sides:
 		var socket := BoneAttachment3D.new()
 		skeleton.add_child(socket)
-		socket.bone_name = "hand_"+side.left(1).to_lower()
+		socket.bone_name = "hand_"+side
 		charges.append(socket)
-		FX.orb(socket,current.accent if current.has("partner") and side=="Right" else COLORS[i],0.095,current.base==DNA.DARK)
+		FX.orb(socket,current.accent if current.has("partner") and side=="r" else COLORS[i],0.095,current.base==DNA.DARK)
 	if current.has("partner"):
 		var visual=preload("res://vfx/visuals.gd")
 		visual.glyph(aura,visual.SEAL,Vector3.UP*.12,2.9,current.accent,true,-1.7)

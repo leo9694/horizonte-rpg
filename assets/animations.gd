@@ -1,27 +1,19 @@
 extends RefCounted
 
-# O único modelo necessário é o UAL (CC0). Compartilhe os clipes entre atores.
+# O Ãºnico modelo necessÃ¡rio Ã© o UAL (CC0). Compartilhe os clipes entre atores.
 static var combat := AnimationLibrary.new()
 static var air := AnimationLibrary.new()
 static var falls := AnimationLibrary.new()
 static var hits := AnimationLibrary.new()
-static var casts := AnimationLibrary.new()
+const CLIPS=["Fire","Ice","Direct2H01","Lightning","Pulse","Summon","Bless","Hex"]
+const SOURCES=["Direct1H01_R","Direct1H01_L","Direct2H01","Call1H01_L","Omni01","Summon","Bless","Hex"]
+const HANDS=[["r"],["l"],["l","r"],["l"],["l","r"],["r"],["l","r"],["r"]]
+static var casts:AnimationLibrary=preload("res://assets/spells/ual_casts.res")
 static var movement := AnimationLibrary.new()
 
 static func _static_init():
 	var model=preload("res://assets/UAL.glb").instantiate()
 	var ap:AnimationPlayer=model.get_node("AnimationPlayer")
-	for name in ["Direct1H01_L","Direct1H01_R","Direct2H01","Omni01","Call1H01_L"]:
-		var cast=ap.get_animation("Spell_Simple_Shoot").duplicate(true)
-		cast.loop_mode=Animation.LOOP_NONE
-		# O gesto precisa cobrir a preparação mais longa (feixe) e a recuperação.
-		var duration=1.22 if name=="Direct2H01" else .98
-		var factor=duration/cast.length
-		for track in cast.get_track_count():
-			for key in range(cast.track_get_key_count(track)-1,-1,-1):
-				cast.track_set_key_time(track,key,cast.track_get_key_time(track,key)*factor)
-		cast.length=duration
-		casts.add_animation(name,cast)
 	var lib=combat
 	for n in ["Idle","Walk","Sprint","Jog_Fwd"]:
 		var clip=ap.get_animation(n).duplicate(true)
@@ -36,10 +28,8 @@ static func _static_init():
 				if clip.track_get_type(t)!=Animation.TYPE_ROTATION_3D:clip.remove_track(t)
 			lib.add_animation(gait+d,clip)
 	lib.add_animation("Running",lib.get_animation("Sprint"))
-	var mapping={"Fire":"Direct1H01_R","Ice":"Direct1H01_L","Lightning":"Call1H01_L","Pulse":"Omni01","Hex":"Direct1H01_R","Bless":"Omni01","Bestow":"Call1H01_L","Reap":"Direct2H01"}
-	mapping["Direct2H01"]="Direct2H01"
-	for k in mapping:
-		lib.add_animation(k,casts.get_animation(mapping[k]))
+	for i in CLIPS.size():
+		lib.add_animation(CLIPS[i],casts.get_animation(SOURCES[i]))
 	lib.add_animation("Hit",ap.get_animation("Hit_Chest"))
 	for k in ["Jump","JumpRun","Land","LandRun","Roll","RollRun","RollBack"]:
 		air.add_animation(k,ap.get_animation("Roll" if k.begins_with("Roll") else ("Jump_Land" if k.begins_with("Land") else "Jump_Start")))

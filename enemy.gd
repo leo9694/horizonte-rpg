@@ -20,6 +20,10 @@ var home:Vector3
 var number:int
 var skills:Array[Dictionary]=[]
 var body=BODY.new()
+const MAX_STAMINA:=100.
+const STAMINA_REGEN:=30.
+var stamina:=MAX_STAMINA
+var flight=preload("res://combat_flight.gd").new()
 var pose=preload("res://cast_pose.gd").new()
 var next_slot:=0
 var ready_in:=[0.,0.]
@@ -79,6 +83,7 @@ func _ready():
 	body.defeated.connect(_die)
 	anim.add_animation_library("move",steps.movement(preload("res://assets/animations.gd").movement))
 	rig.add_child(steps)
+	flight.setup(self,rig)
 	body.struck.connect(hit_pose.react.bind(model))
 	anim.play("move/Idle")
 	preload("res://death_animation.gd").install(anim,rig)
@@ -105,6 +110,7 @@ func _hit(_amount):
 	title.modulate=Color.WHITE
 
 func _die():
+	flight.reset()
 	hit_pose.active=false
 	steps.active=false
 	_cancel()
@@ -129,6 +135,8 @@ func _cancel():
 	if is_instance_valid(warning):warning.queue_free()
 
 func retreat():
+	flight.reset()
+	stamina=MAX_STAMINA
 	_cancel()
 	chasing=false
 	anger=0.
@@ -181,15 +189,31 @@ func _physics_process(delta):
 		desired=position.direction_to(home)*2.5
 		model.rotation.y=lerp_angle(model.rotation.y,atan2(desired.x,desired.z),1.-exp(-10.*delta))
 	velocity=desired*body.speed_factor+body.push
-	velocity.y=-1.
+	# Acompanhar o alvo em voo sem reagir a saltos comuns.
+	var pursuit=chasing and not frozen and destination.y>1.5
+	if pursuit:flight.flying=true
+	if flight.flying and not frozen:
+		var altitude=destination.y if pursuit else -.5
+		var climb=clampf((altitude-position.y)*2.,-8.,8.)
+		var fast=pursuit and distance>18. and cast_index<0 and dodge_left<=0.
+		var course=desired/flight.CRUISE+Vector3.UP*climb/flight.CRUISE
+		velocity=flight.steer(course.normalized() if fast else course,fast,delta,self)
+	else:
+		flight.stop()
+		velocity.y=-1. if is_on_floor() else minf(-1.,get_real_velocity().y-16.*delta)
 	move_and_slide()
-	position.x=clampf(position.x,-97,97)
-	position.z=clampf(position.z,-97,97)
+	if flight.flying and is_on_floor() and not pursuit:flight.stop()
+	flight.after_move(self,delta)
+	if arena.circular:position=arena.confine(position)
+	else:
+		position.x=clampf(position.x,-97,97)
+		position.z=clampf(position.z,-97,97)
 	hit_pose.update_hit(delta,dodge_left>0.,cast_index>=0,chasing)
 	var actual=(get_real_velocity()-body.push).slide(Vector3.UP).limit_length(desired.length()*body.speed_factor)
 	steps.update_stride(actual.rotated(Vector3.UP,-model.rotation.y),is_on_floor(),delta)
 	var clip:="move/Idle"
-	if actual.length()>2.: clip="move/Sprint"
+	if flight.flying:clip="move/Idle"
+	elif actual.length()>2.: clip="move/Sprint"
 	elif actual.length()>.1: clip="move/Walk"
 	if anim.current_animation!=clip:anim.play(clip,.14)
 	anim.speed_scale=body.speed_factor*(1.32 if dodge_left>0 else (.76 if clip=="move/Sprint" else 1.))
@@ -252,7 +276,7 @@ func _position_for_cast(direction:Vector3,distance:float,delta:float) -> Vector3
 		return direction*(2.3 if cast_index>=0 else 4.2)
 	if distance<near:
 		var retreat_dir:Vector3=-direction
-		if absf(position.x-direction.x*3.)>96. or absf(position.z-direction.z*3.)>96.:
+		if arena.outside(position-direction*3.):
 			retreat_dir=direction.cross(Vector3.UP)*side
 		return retreat_dir*(2.1 if cast_index>=0 else 3.65)
 	if cast_index>=0: return Vector3.ZERO
@@ -309,7 +333,7 @@ func _consider_dodge(delta:float,distance:float):
 		_cancel()
 		delay=.5
 	elif cast_index>=0: _cancel()
-	if absf(position.x+escape.x*3.)>96. or absf(position.z+escape.z*3.)>96.: escape=-escape
+	if arena.outside(position+escape*3.): escape=-escape
 	dodge_dir=escape
 	dodge_left=.37
 	dodge_cooldown=arena.rng.randf_range(2.6,4.)
@@ -334,7 +358,7 @@ func _begin_cast():
 	charge=0.
 	power=1
 	var gene:Dictionary=skills[cast_index]
-	pose.begin(anim.get_animation("death/Magic2H") if gene.base==2 else LIB.get_animation(preload("res://rite_visuals.gd").cast_clip(gene) if gene.has("rite") else CLIPS[gene.base]))
+	pose.begin(LIB.get_animation(CLIPS[gene.base]))
 	mark=opponent.body.global_position
 	warning=Node3D.new()
 	add_child(warning)
@@ -346,12 +370,13 @@ func _begin_cast():
 	_update_warning(gene)
 	orb=BoneAttachment3D.new()
 	rig.add_child(orb)
-	orb.bone_name="hand_r" if gene.base in [0,1,3,DNA.DARK] else "hand_l"
+	var hands=preload("res://assets/animations.gd").HANDS[gene.base]
+	orb.bone_name="hand_"+hands[0]
 	preload("res://magic_fx.gd").orb(orb,gene.color,.12,gene.base==DNA.DARK)
-	if gene.base in [2,4,DNA.LIGHT]:
+	if hands.size()==2:
 		second_orb=BoneAttachment3D.new()
 		rig.add_child(second_orb)
-		second_orb.bone_name="hand_r"
+		second_orb.bone_name="hand_"+hands[1]
 		preload("res://magic_fx.gd").orb(second_orb,gene.color,.12)
 	aura=preload("res://aura.gd").new()
 	add_child(aura)
@@ -399,7 +424,7 @@ func _animate_cast(delta:float,distance:float):
 		shots_since_heavy=0 if power>=4 else shots_since_heavy+1
 		ready_in[cast_index]=gene.cooldown
 		var start=orb.global_position
-		if gene.base in [2,4,DNA.LIGHT]:
+		if preload("res://assets/animations.gd").HANDS[gene.base].size()==2:
 			start=start.lerp(second_orb.global_position,.5)
 			second_orb.queue_free()
 		orb.queue_free()

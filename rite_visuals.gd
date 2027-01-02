@@ -3,12 +3,7 @@ const V=preload("res://vfx/visuals.gd")
 const DNA=preload("res://skill_dna.gd")
 static var models={}
 
-static func cast_clip(g:Dictionary)->String:
-	if g.base==DNA.LIGHT:
-		return "Bestow" if g.get("shape") in [DNA.Shape.ORB,DNA.Shape.CIRCLE] else "Bless"
-	return "Hex" if g.rite==DNA.Rite.SKULL and g.get("shape",DNA.Shape.SKULL)==DNA.Shape.SKULL else "Reap"
-
-# Geometria compartilhada entre conjuradores, com cor por vértice.
+# Geometria compartilhada entre conjuradores, com cor por vÃ©rtice.
 static func oval(st:SurfaceTool,p:Vector3,size:Vector3,tint:Color,angle:=0.,axis:=Vector3.ZERO):
 	var sphere=SphereMesh.new()
 	sphere.radial_segments=12

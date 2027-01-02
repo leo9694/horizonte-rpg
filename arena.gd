@@ -5,6 +5,17 @@ const ENEMY=preload("res://enemy.tscn")
 const SPAWNS=[Vector3(-4,0,-6),Vector3(4.8,0,-6),Vector3(2.25,0,-11)]
 const ALLY_SPAWNS=[Vector3(-3.8,0,3),Vector3(3.8,0,3)]
 const RESPAWN_SECONDS:=6.
+const RADIUS=22.
+@onready var circular:bool=get_parent().get_meta("herons",false)
+
+func outside(p:Vector3)->bool:
+	if circular:return Vector2(p.x,p.z).length_squared()>RADIUS*RADIUS
+	return absf(p.x)>96. or absf(p.z)>96.
+
+func confine(p:Vector3)->Vector3:
+	var xz=Vector2(p.x,p.z).limit_length(RADIUS)
+	return Vector3(xz.x,p.y,xz.y)
+
 var allies:=[]
 var started:=false
 var rng:=RandomNumberGenerator.new()
@@ -110,6 +121,7 @@ func _drop_after_death(clip:StringName,entry:Dictionary,rig:Skeleton3D):
 		if hips>=0:
 			entry.position=rig.to_global(rig.get_bone_global_pose(hips).origin)
 			entry.position.y=0.
+	if circular:entry.position=confine(entry.position)
 	spells.loot.append(entry)
 	show_drop(entry)
 	spells.save_book()
