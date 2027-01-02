@@ -54,7 +54,7 @@ func _ready():
 	# A abóbada do lago também limita o voo em áreas sem corredor.
 	var boundary=StaticBody3D.new()
 	add_child(boundary)
-	for pair in [[Vector3(57,15.,0),Vector3(167,2,222)],[Vector3(135,5,0),Vector3(3,27,222)],[Vector3(-136,5,0),Vector3(3,27,222)],[Vector3(0,5,-116),Vector3(280,27,3)],[Vector3(0,5,116),Vector3(280,27,3)]]:
+	for pair in [[Vector3(57,15.,5),Vector3(167,2,210)],[Vector3(135,5,0),Vector3(3,27,222)],[Vector3(-136,5,0),Vector3(3,27,222)],[Vector3(0,5,-285),Vector3(280,27,3)],[Vector3(0,5,116),Vector3(280,27,3)]]:
 		var hit=CollisionShape3D.new()
 		hit.shape=BoxShape3D.new()
 		hit.shape.size=pair[1]
@@ -110,17 +110,25 @@ func refresh(p):
 			enclosed=true
 			break
 	for mesh in distant_shell:mesh.visible=not enclosed
+	var lair=map.find_room(18)
+	var inside=(p-lair.pos).slide(Vector3.UP).length()<lair.radius-4.
+	if inside:
+		for mesh in distant_shell:mesh.hide()
 	var reach=[42.,57.,75.][cfg.quality]
 	for s in map.sectors:
 		var extent=s.get("radius",s.get("length",0.)*.5)
 		var d=p.distance_to(s.center)-extent
 		var near_hero=hero.position.distance_to(s.center)-extent<18.
+		if loaded.has(s.id):
+			loaded[s.id].node.visible=not inside or s.id==18 or s.get("a")==18 or s.get("b")==18
 		if d>reach and not near_hero:
 			if d>reach+13. and loaded.has(s.id):
 				loaded[s.id].node.queue_free()
 				loaded.erase(s.id)
 			continue
+		if inside and not near_hero and s.id!=18 and s.id not in lair.neighbors and s.get("a")!=18 and s.get("b")!=18:continue
 		var lod=cfg.quality if near_hero or d<24. else 0
+		if s.id==18:lod=cfg.quality
 		if pending.has(s.id):continue
 		if loaded.has(s.id) and loaded[s.id].lod>=lod:continue
 		queue.append([s,lod,d if not near_hero else d-30.])
@@ -238,7 +246,7 @@ func show_shapes(node):
 
 func _physics_process(_delta):
 	if get_tree().paused or not is_instance_valid(hero):return
-	if hero.position.y< -5. or absf(hero.position.x)>146. or absf(hero.position.z)>125.:
+	if hero.position.y< -5. or absf(hero.position.x)>146. or hero.position.z>125. or hero.position.z< -290.:
 		teleport(last_safe)
 	for room in map.rooms:
 		if hero.position.distance_squared_to(room.pos)<room.radius*room.radius*.55:last_safe=room.id

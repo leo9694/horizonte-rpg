@@ -31,7 +31,7 @@ func damage(a: Vector3,b: Vector3,radius,amount):
 	for target in get_tree().get_nodes_in_group("magic_targets"):
 		var p: Vector3 = target.global_position
 		var nearest := a if a==b else Geometry3D.get_closest_point_to_segment(p,a,b)
-		if p.distance_to(nearest) <= radius:
+		if (target.distance_to_path(a,b) if target.has_method("distance_to_path") else p.distance_to(nearest)) <= radius:
 			var direction=Vector3.ZERO
 			if target is BODY:
 				direction=target.incoming(a,caster_position,b-a)
@@ -126,7 +126,7 @@ func projectile(id:int,color:Color,start:Vector3,point:Vector3,final_power:int):
 		tail.scale=Vector3.ONE*clampf(distance/2.,.05,1.)
 		var contact:=false
 		for target in get_tree().get_nodes_in_group("magic_targets"):
-			if target.global_position.distance_to(Geometry3D.get_closest_point_to_segment(target.global_position,prev,ball.position))<=.72:
+			if (target.distance_to_path(prev,ball.position) if target.has_method("distance_to_path") else target.global_position.distance_to(Geometry3D.get_closest_point_to_segment(target.global_position,prev,ball.position)))<=.72:
 				contact=true
 				break
 		if contact: break

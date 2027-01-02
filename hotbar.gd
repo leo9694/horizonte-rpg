@@ -688,7 +688,7 @@ func draw_hud():
 	if hero.pad.has_target():
 		var target=hero.pad.target.body.global_position
 		var rig=hero.pad.target.rig
-		var chest=rig.find_bone("spine_03")
+		var chest=rig.find_bone("spine_03") if rig is Skeleton3D else -1
 		if chest>=0:target=rig.to_global(rig.get_bone_global_pose(chest).origin)
 		if not hero.camera.is_position_behind(target):
 			var pos=hero.camera.unproject_position(target)

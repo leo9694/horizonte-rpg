@@ -252,6 +252,7 @@ func aim_point() -> Vector3:
 		var depth := (p-eye).dot(ray)
 		if depth<=camera.position.z or depth>reach+0.5 or p.distance_to(global_position)>RANGE: continue
 		var miss := p.distance_to(eye+ray*depth)
+		if target.has_method("distance_to_path") and target.hit_half>0.:miss=maxf(0.,target.distance_to_path(eye,eye+ray*reach))
 		var score := miss/depth
 		if miss<=0.5+depth*0.021 and score<best:
 			locked = true

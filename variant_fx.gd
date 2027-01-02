@@ -7,6 +7,18 @@ const BODY=preload("res://combat_body.gd")
 const ELEMENT=preload("res://vfx/element.gdshader")
 var g:Dictionary
 var target_group:="magic_targets"
+var effect_owner=0
+var max_range:=24.0
+var walls=false
+var floor_y=0.
+func stop_at_wall(a:Vector3,b:Vector3)->Vector3:
+	if not walls:return b
+	var ray=PhysicsRayQueryParameters3D.create(a,b,1)
+	var hero=get_tree().get_first_node_in_group("hero_hitbox")
+	if hero and hero.get_parent() is CollisionObject3D:ray.exclude=[hero.get_parent().get_rid()]
+	var hit=get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.position if hit else b
+
 var origin_point:=Vector3.ZERO
 var affected:Dictionary={}
 var geometry:Mesh
@@ -59,7 +71,7 @@ func fire(gene:Dictionary,origin:Vector3,start:Vector3,point:Vector3,power:int):
 				4:
 					impact(Vector3(origin.x,.06,origin.z),last,g.radius)
 	# Mantém o emissor vivo até o último projétil, a zona e a dissipação terminarem.
-	var flight:float=24./(g.velocity*PROJECTILE_SCALE) if g.base<2 else .42
+	var flight:float=max_range/(g.velocity*PROJECTILE_SCALE) if g.base<2 else .42
 	await get_tree().create_timer(flight+g.interval*g.repeats+1.1).timeout
 	queue_free()
 
@@ -122,7 +134,8 @@ func projectile(start:Vector3,point:Vector3,last:bool,power:int,amount:=-1,lane:
 					side.quaternion=Quaternion(Vector3.UP,dir)
 			5: V.motes(ball,Vector3.ZERO,g.color,2,30,1.3,.95)
 	var trail=V.ribbon(ball,[[PackedVector3Array([Vector3.ZERO,-dir*(1.15+g.area)]),.21*g.area]],g.color,"fire" if g.base==0 else "ice")
-	var limit:=clampf((start.y-.05)/-dir.y,.04,24.) if dir.y<-.001 else 24.
+	var limit:=clampf((start.y-.05)/-dir.y,.04,max_range) if dir.y<-.001 else max_range
+	limit=start.distance_to(stop_at_wall(start,start+dir*limit))
 	var traveled:=0.
 	while traveled<limit-.001:
 		await get_tree().physics_frame
@@ -146,7 +159,7 @@ func projectile(start:Vector3,point:Vector3,last:bool,power:int,amount:=-1,lane:
 
 func beam(start:Vector3,point:Vector3,power:int,amount:=-1,last:=true,radius:=-1.):
 	var axis:=start.direction_to(point)
-	var end:=start+axis*24.
+	var end:=stop_at_wall(start,start+axis*max_range)
 	if end.y<0.: end=start+axis*((start.y-.03)/-axis.y)
 	var width:float=(g.radius if radius<0. else radius)*sqrt(float(power))
 	var right:=axis.cross(Vector3.UP).normalized()
@@ -211,7 +224,7 @@ func fall(at:Vector3,last:bool,amount:=-1,radius:=-1.):
 	impact(at,last,g.radius if radius<0. else radius,amount)
 
 func impact(at:Vector3,last:bool,radius:float,amount:=-1):
-	var ground:=Vector3(at.x,.06,at.z)
+	var ground:=Vector3(at.x,floor_y+.06,at.z)
 	var center:=ground+Vector3.UP if g.base>=3 else at
 	var struck=deal(center,center,radius,g.damage if amount<0 else amount)
 	V.motes(self,at,g.color,1,36 if last else 18,radius,.49)
@@ -250,7 +263,7 @@ func targets(a:Vector3,b:Vector3,radius:float,can_reward:=true) -> Array:
 			continue
 		var p:Vector3=target.global_position
 		var near:=a if a==b else Geometry3D.get_closest_point_to_segment(p,a,b)
-		if p.distance_to(near)<=radius: result.append(target)
+		if (target.distance_to_path(a,b) if target is BODY else p.distance_to(near))<=radius: result.append(target)
 	return result
 
 func hit_target(target,amount:int,direction:=Vector3.ZERO):
@@ -271,12 +284,12 @@ func aftershock(a:Vector3,b:Vector3):
 	var radius=g.radius*1.25
 	await get_tree().create_timer(.32,false,true).timeout
 	deal(a,b,radius,maxi(1,roundi(g.damage*.24)),false)
-	if a==b:V.fade(V.glyph(self,V.RING,Vector3(a.x,.1,a.z),.72,g.color,true),.32,2.8*radius)
+	if a==b:V.fade(V.glyph(self,V.RING,Vector3(a.x,floor_y+.1,a.z),.72,g.color,true),.32,2.8*radius)
 	else:V.fade(V.ribbon(self,[[PackedVector3Array([a,b]),radius*.24]],g.accent,"beam"),.33,1.)
 
 func special(a:Vector3,b:Vector3,struck:Array):
 	if g.get("hit_mode")==1:aftershock(a,b)
-	var floor_pos:=Vector3(a.x,.07,a.z)
+	var floor_pos:=Vector3(a.x,floor_y+.07,a.z)
 	match g.trait_id:
 		"pool":
 			var pool=V.mesh(self,V.quad,material(true),floor_pos)
@@ -331,5 +344,8 @@ func special(a:Vector3,b:Vector3,struck:Array):
 func apply_element(target,direction:Vector3):
 	if target.has_method("apply_status") and not affected.has(target):
 		affected[target]=true
-		if target is BODY:target.apply_status(g.status,origin_point,target_group=="magic_targets",direction)
+		if target is BODY:
+			target.apply_status(g.status,origin_point,target_group=="magic_targets",direction)
+			if effect_owner and target.active.has(g.status.element) and target.shield<=0.:
+				target.active[g.status.element].owner_id=effect_owner
 		else:target.apply_status(g.status,origin_point)

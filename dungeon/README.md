@@ -5,11 +5,18 @@ Abra o jogo pelo lançador habitual e escolha o terceiro destino. A cena é `res
 ## Exploração
 
 - A praça 0 fica ao sul. A saída esquerda leva às criptas e a direita leva à caverna.
-- A ponte de pedra une as salas 12 e 28. O templo fica na ilha 30. A tumba 18 fica ao norte e recebe as rotas 17 e 32.
-- F8 abre o mapa e pausa o personagem. Clique em uma sala para viajar ou use F8 para fechar. As áreas em verde representam os pisos previstos. Os obstáculos desenhados sobre os pisos são aproximações das formas físicas das salas já carregadas.
+- A ponte de pedra une as salas 12 e 28. O templo fica na ilha 30. O Mausoléu das Três Maldições (18) fica ao norte e recebe as rotas 17 e 32.
+- M abre e fecha o mapa geral sem pausar a partida. Esc também fecha o mapa. Salas secretas aparecem nos dois mapas após a descoberta.
+- F8 abre o painel de exploração e pausa o personagem. Clique em uma sala para viajar ou use F8 para fechar. As áreas em verde representam os pisos previstos. Os obstáculos desenhados sobre os pisos são aproximações das formas físicas das salas já carregadas.
 - O painel permite mudar a seed e os parâmetros visuais. Use **Aplicar e reconstruir** para voltar à praça com os parâmetros escolhidos. A seed inicial é 1. As mudanças no painel duram até sair da cena.
 - F4 abre a exploração com tempo parado. C alterna a câmera livre e F4 restaura o herói. O painel F8 também tem um botão para entrar diretamente na câmera livre.
 - P abre a pausa e permite voltar ao menu. Uma queda abaixo da garganta devolve o personagem à última sala visitada.
+
+## Varkhoss
+
+Entre pela sala 17 ou 32 e avance seis metros no mausoléu. Enter pula a apresentação. Os três braços podem disparar juntos a até 48 m desde a primeira fase. A movimentação acelera e os intervalos entre salvas diminuem a partir de 70% de vida e abaixo de 35%. O círculo colorido marca a mira antes do disparo. Após a vitória, recolha o orbe deixado no chão. Como o grimório da dungeon, a vitória e o saque valem para a expedição atual. Gerar outro mapa inicia outra expedição.
+
+Para testar, abra **F8 → Varkhoss → Ir ao covil**. Abra o painel novamente para trocar as habilidades, visualizar articulações, testar animações ou forçar uma fase. O seletor de nível vale ao gerar o chefe novamente. O botão de reinício preserva o limite de uma recompensa por expedição.
 
 ## Arquitetura
 
@@ -38,6 +45,7 @@ Execute na raiz com Godot 4.7.2. Os scripts visuais gravam em `../.engine/`.
 ```sh
 godot --headless --import
 godot --headless -s dungeon/validate.gd
+godot --headless --fixed-fps 60 -s tools/test_varkhoss.gd
 godot --headless --fixed-fps 60 -s dungeon/traverse.gd -- 1
 godot --headless --fixed-fps 60 -s dungeon/walk.gd
 godot --windowed --resolution 1280x720 -s dungeon/shots.gd

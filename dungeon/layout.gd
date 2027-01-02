@@ -18,6 +18,7 @@ const SHORT=[[4,6],[17,14],[29,19],[30,23]]
 const ISLANDS=[28,29,30,31]
 const BRIDGES=[[12,28],[28,29],[29,30],[30,31],[31,26],[31,24],[27,28]]
 const DEFAULTS={"span":580.,"spacing":36.,"ordinary":Vector2(13,20),"special":Vector2(21,25),"boss":38.,"width":Vector2(4.6,6.6),"secrets":3,"treasures":4,"shortcuts":4,"bridges":7,"rests":2,"miniboss":2,"rooms":34,"links":45,"height":2.2}
+const Boss=preload("boss/definition.gd")
 var rooms=[]
 var links=[]
 var sectors=[]
@@ -113,14 +114,19 @@ func place(r):
 	var y=rng.randf_range(-.45,.45)*cfg.height
 	if id in ISLANDS:y=.1
 	if id in [0,12,17,28,32]:y=0.
-	if id==18:y=2.
+	r.type="BossRoom" if id==18 else "Room"
+	if id==18:
+		y=2.
+		r.name="Mausoléu das Três Maldições"
+		cfg.boss=maxf(cfg.boss,Boss.height()*10.)
+		z=-cfg.spacing*2.5-cfg.boss*.5-14.
 	if id in [26,13]:y=cfg.height
 	r.pos=Vector3(x,y,z)
 	r.center=r.pos
 	var size=cfg.special if id in [0,30] or r.name=="Miniboss" else cfg.ordinary
 	r.radius=cfg.boss*.5 if id==18 else rng.randf_range(size.x,size.y)*.5
 	if id==0:r.radius=12.
-	if id==18 and cfg.boss>45.:errors.append("diâmetro da tumba")
+
 	if id in [4,9,14,17,20,22,25,33] or cfg.links>45:r.radius=maxf(r.radius,9.6)
 	r.diameter=r.radius*2.
 	r.elevation=y
@@ -133,13 +139,13 @@ func place(r):
 	r.density=rng.randf_range(.85,1.15)
 	r.plants=r.wet*.9
 	r.light=stream(id,"light").randf_range(.85,1.2)
-	r.difficulty=roundi(remap(z,95.,-95.,1.,10.))
+	r.difficulty=roundi(remap(maxf(-95.,z),95.,-95.,1.,10.))
 	r.encounters=[]
 	var phase=stream(id,"encounters").randf_range(-.34,.34)
 	for j in 4:r.encounters.append(r.pos+Vector3.RIGHT.rotated(Vector3.UP,phase+j*PI*.5)*r.radius*.32)
 	r.reward=r.pos+Vector3.FORWARD*r.radius*.34
-	r.boss_spawn=r.pos-Vector3.BACK*4.+Vector3.UP*1.38 if id==18 else Vector3.INF
-	r.height=12. if id==18 else (7.8 if x<10 else 10.)
+	r.boss_spawn=r.pos-Vector3.BACK*(r.radius-5.5) if id==18 else Vector3.INF
+	r.height=Boss.height()*3.6 if id==18 else (7.8 if x<10 else 10.)
 
 func route(e):
 	var a=find_room(e.a)
@@ -148,7 +154,8 @@ func route(e):
 	var d=(b.pos-a.pos).slide(Vector3.UP).normalized()
 	var right=d.cross(Vector3.UP)
 	e.width=rng.randf_range(cfg.width.x,cfg.width.y)
-	if absf(d.x*d.z)>.3:e.width=3.6
+	if 18 in [e.a,e.b]:e.width=7.2
+	elif absf(d.x*d.z)>.3:e.width=3.6
 	if e.kind=="stone":e.width=7.
 	if e.kind=="secret":e.width=3.2
 	var ends=[]
