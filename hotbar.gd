@@ -728,6 +728,13 @@ func draw_hud():
 	line(1085,678,173)
 	region(Rect2(46,38,112,62),Rect2(1094,643,43,26))
 	txt(1144,663,("View   ·   %d" if pad_ui else "Tab   ·   %d")%spells.codes.size(),18,INK,106,0,true)
+	var flight_key="X" if pad_ui else "G"
+	var hint="X   Voar" if pad_ui else "E   Decolar      F   Alternar voo"
+	if hero.flight.flying:
+		var controls="A / L3   Altura     B   Acelerar" if pad_ui else "Espaço/E   Subir     Ctrl/Q   Descer     Shift   Acelerar"
+		if hero.flight.exhausted:controls="Solte B para acelerar de novo" if pad_ui else "Solte Shift para acelerar de novo"
+		hint=flight_key+"   Cair     "+controls
+	txt(460,size.y-45,hint,17,INK,590,1,true)
 	if notice_time>0:txt(0,132,notice.replace("Tab","View") if pad_ui else notice,20,GOLD,size.x,1,true)
 
 var menu_frame=-2

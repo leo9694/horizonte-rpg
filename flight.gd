@@ -60,13 +60,13 @@ func _ready():
 	hero.camera.make_current()
 
 func update_hint():
-	switch.text="C   Voltar ao herói" if free_camera else "C   Câmera livre"
-	var state="CÂMERA LIVRE" if free_camera else ("VOO" if flying else "GRAVIDADE")
-	hint.text=state+"    ·    WASD  Mover     Espaço / Ctrl  Altura     Shift  Acelerar     "
+	switch.text="C   Voltar ao herÃ³i" if free_camera else "C   CÃ¢mera livre"
+	var state="CÃ‚MERA LIVRE" if free_camera else ("VOO" if flying else "GRAVIDADE")
+	hint.text=state+"    Â·    WASD  Mover     EspaÃ§o / Ctrl  Altura     Shift  Acelerar     "
 	if not free_camera:hint.text+="G  Cair     "
 	hint.text+="Alt  Cursor     H  Ocultar     F4  Retomar"
 
-# A camada de exploração não participa do combate e não é consultada pela câmera livre.
+# A camada de exploraÃ§Ã£o nÃ£o participa do combate e nÃ£o Ã© consultada pela cÃ¢mera livre.
 func prepare_walls():
 	if not hero.circular_arena:return
 	var scenery=get_node("../Scenery")
@@ -111,6 +111,7 @@ func start():
 	hero.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hero.collision_mask=saved.mask|WALL_LAYER
 	hero.model.hide()
+	hero.flight.hide()
 	pose=Pose.new()
 	hero.add_child(pose)
 	pose.heading=hero.model.rotation.y
@@ -146,6 +147,7 @@ func finish():
 	pose.queue_free()
 	pose.hide()
 	hero.model.visible=saved.visible
+	hero.flight.show()
 	hero.collision_mask=saved.mask
 	hero.transform=saved.hero
 	hero.camera_rig.transform=saved.rig
@@ -212,10 +214,10 @@ func _process(_delta):
 	if Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and DisplayServer.get_name()!="headless":return
 	aim(Input.get_vector("look_left","look_right","look_up","look_down")*dt*2.)
 	var axis=Input.get_vector("left","right","forward","back")
-	var lift=float(Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E))-float(Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Q))
+	var lift=Input.get_axis("flight_down","flight_up")
 	advance(Vector3(axis.x,lift,axis.y),dt,Input.is_key_pressed(KEY_SHIFT))
 
-# Subpassos limitados em tempo real, incluindo a fração final de cada quadro. A árvore e o relógio dos efeitos continuam congelados.
+# Subpassos limitados em tempo real, incluindo a fraÃ§Ã£o final de cada quadro. A Ã¡rvore e o relÃ³gio dos efeitos continuam congelados.
 func advance(input:Vector3,dt:float,fast:bool):
 	if free_camera:
 		var direction=drone.global_basis*Vector3(input.x,0.,input.z)+Vector3.UP*input.y
@@ -224,7 +226,7 @@ func advance(input:Vector3,dt:float,fast:bool):
 	var steps=maxi(1,ceili(dt/STEP))
 	for i in steps:
 		move_body(input,fast,dt/steps)
-	pose.animate(dt,motion,grounded,flying)
+	pose.animate(dt,motion,grounded,flying,fast and not input.is_zero_approx())
 	update_arm(dt)
 
 func move_body(input:Vector3,fast:bool,step:float):
@@ -256,6 +258,12 @@ func move_body(input:Vector3,fast:bool,step:float):
 				update_hint()
 		motion=motion.slide(normal)
 		remaining=hit.get_remainder().slide(normal)
+	# Em passos curtos a gravidade pode deslocar menos que a margem de colisão.
+	if not grounded and not flying and motion.y<=0. and motion.y>-.5:
+		var floor_hit=hero.move_and_collide(Vector3.DOWN*.004,true)
+		if floor_hit and floor_hit.get_normal().y>.68:
+			grounded=true
+			motion.y=0.
 	if hero.global_position.y< -48.:
 		hero.transform=saved.hero
 		motion=Vector3.ZERO

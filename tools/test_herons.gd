@@ -18,7 +18,9 @@ func run():
 	await scene_changed
 	await frames(4)
 	key(KEY_UP)
-	check(current_scene.selected==2,"volta para Sair")
+	check(current_scene.selected==3,"volta para Sair")
+	key(KEY_UP)
+	check(current_scene.selected==2,"seleção das Catacumbas")
 	key(KEY_UP)
 	check(current_scene.selected==1,"seleção das Garças")
 	key(KEY_ENTER)

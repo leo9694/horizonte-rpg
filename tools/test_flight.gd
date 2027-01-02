@@ -90,6 +90,12 @@ func run():
 		for i in 68:flight.advance(Vector3.FORWARD,1./60.,true)
 		check(hero.position.y>10. and hero.position.z>22.,"voo acima da borda")
 		if visual and arena.circular:await shot("glide")
+		for i in 33:flight.advance(Vector3.FORWARD,1./60.,true)
+		check(flight.pose.lean>.7 and flight.pose.trails.visible,"inclinação e rastros com Shift")
+		if visual and arena.circular:await shot("boost")
+		for i in 60:flight.advance(Vector3.FORWARD,1./60.,false)
+		check(absf(flight.pose.lean)<.001 and not flight.pose.trails.visible,"levitação em movimento sem Shift")
+		if visual and arena.circular:await shot("levitate")
 		check(old==bots.map(func(b):return [b.position,b.charge,b.body.hp,b.anim.current_animation_position]),"cinco personagens imóveis")
 		check(hero.body.hp==hp and hero.stamina==stamina,"vida e energia congeladas")
 		if visual and arena.circular:

@@ -1,7 +1,7 @@
 extends Node3D
 
 # O jogador da batalha continua no quadro em que a exploração começou.
-var avatar=preload("res://assets/UAL.glb").instantiate()
+var avatar:Node3D
 var animator:AnimationPlayer
 var rig:Skeleton3D
 var phase:=0.
@@ -13,12 +13,18 @@ var landing:=0.
 var airborne:=false
 var joints={}
 var glide:=0.
-var lift:=0.
+var trails=preload("res://assets/speed_trails.gd").new()
 var glide_rate:=0.
 var blend_pose:=0.
 var turn_speed:=0.
 
 func _ready():
+	add_child(trails)
+	trails.position=Vector3.UP*.98
+	if rig:
+		for i in rig.get_bone_count():joints[rig.get_bone_name(i)]=i
+		return
+	avatar=preload("res://assets/UAL.glb").instantiate()
 	add_child(avatar)
 	animator=avatar.get_node("AnimationPlayer")
 	animator.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -60,7 +66,7 @@ func relax_foot(side:String,pitch:float):
 	var neutral=rig.get_bone_rest(toe).basis.get_rotation_quaternion()
 	rig.set_bone_pose_rotation(toe,rig.get_bone_pose_rotation(toe).slerp(neutral,weight))
 
-func animate(dt:float,v:Vector3,grounded:bool,thrust:bool):
+func animate(dt:float,v:Vector3,grounded:bool,thrust:bool,fast:bool=false):
 	var horizontal=Vector2(v.x,v.z).length()
 	if airborne and grounded:landing=.26
 	airborne=not grounded
@@ -73,16 +79,24 @@ func animate(dt:float,v:Vector3,grounded:bool,thrust:bool):
 		elif horizontal>.25:clip="Walk"
 	if animator.assigned_animation!=clip:animator.play(clip,.22)
 	animator.advance(dt*(.78 if airborne else 1.))
+	update_pose(dt,v,fast and thrust)
+	var pivot=Vector3.UP*.92
+	avatar.basis=Basis(Vector3.BACK,roll)*Basis(Vector3.RIGHT,lean)
+	avatar.position=pivot-avatar.basis*pivot+Vector3.UP*(.044*sin(phase)+.045)*weight
+	apply_limbs()
+
+func update_pose(dt:float,v:Vector3,fast:bool):
+	var horizontal=Vector2(v.x,v.z).length()
 	blend_pose=move_toward(blend_pose,1. if airborne else 0.,dt/(.38 if airborne else .24))
 	weight=smoothstep(0.,1.,blend_pose)
 	# Amortecimento crítico para não transferir trancos da colisão ao esqueleto.
-	var target=smoothstep(.1,11.,horizontal)
+	var speed=v.length()
+	var target=smoothstep(8.,18.,speed) if fast and airborne else 0.
 	var error=glide-target
 	var damping=exp(-12.*dt)
 	var change=glide_rate+12.*error
 	glide=target+(error+change*dt)*damping
 	glide_rate=(glide_rate-12.*change*dt)*damping
-	lift=lerpf(lift,clampf(v.y/9.,-1.,1.),1.-exp(-6.*dt))
 	phase=fposmod(phase+dt*(2.28+glide*.78),TAU)
 	var yaw_error=0.
 	if horizontal>.38:yaw_error=wrapf(atan2(v.x,v.z)-heading,-PI,PI)
@@ -90,15 +104,14 @@ func animate(dt:float,v:Vector3,grounded:bool,thrust:bool):
 	turn_speed=lerpf(turn_speed,clampf(yaw_error*8.,-turn_limit,turn_limit),1.-exp(-14.*dt))
 	heading=wrapf(heading+turn_speed*dt,-PI,PI)
 	var bank=-turn_speed*.035*glide
-	var wave=sin(phase)
-	var pitch=.06+.88*glide-.16*lift+.019*wave
-	if not thrust:pitch+=.11
-	lean=lerpf(lean,pitch*weight,1.-exp(-9.*dt))
+	var pitch=.94*target*horizontal/maxf(speed,.01)
+	lean=lerpf(lean,pitch*weight,1.-exp(-12.*dt))
 	roll=lerpf(roll,bank*weight,1.-exp(-6.*dt))
 	rotation.y=heading
-	var pivot=Vector3.UP*.92
-	avatar.basis=Basis(Vector3.BACK,roll)*Basis(Vector3.RIGHT,lean)
-	avatar.position=pivot-avatar.basis*pivot+Vector3.UP*(.044*wave+.045)*weight
+	trails.advance(dt,global_basis.inverse()*v,minf(target,glide))
+
+func apply_limbs():
+	var wave=sin(phase)
 	if weight<.001:return
 	for s in [1.,-1.]:
 		var side="_l" if s>0 else "_r"

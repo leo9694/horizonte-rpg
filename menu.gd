@@ -4,7 +4,7 @@ const ARENA = preload("res://arena_match.tscn")
 const HERONS=preload("res://heron_match.tscn")
 const GOLD=Color("d7b66b")
 const PAPER=Color("fff1ce")
-const OPTIONS=[Rect2(394,392,492,62),Rect2(394,466,492,62),Rect2(508,544,264,42)]
+const OPTIONS=[Rect2(394,392,492,62),Rect2(394,466,492,62),Rect2(394,540,492,62),Rect2(508,612,264,42)]
 var font=SystemFont.new()
 var selected=0
 var stick_ready=true
@@ -48,13 +48,14 @@ func _input(e):
 	queue_redraw()
 	if accept:
 		get_viewport().set_input_as_handled()
-		if selected==2:get_tree().quit()
+		if selected==3:get_tree().quit()
 		else:
 			loading=true
-			if selected==1 and DisplayServer.get_name()!="headless":
+			if selected in [1,2] and DisplayServer.get_name()!="headless":
 				queue_redraw()
 				await RenderingServer.frame_post_draw
-			get_tree().change_scene_to_packed(HERONS if selected==1 else ARENA)
+			if selected==2:get_tree().change_scene_to_file("res://dungeon/vale.tscn")
+			else:get_tree().change_scene_to_packed(HERONS if selected==1 else ARENA)
 
 func label(y,title,px,tint):
 	draw_string_outline(font,Vector2(0,y),title,HORIZONTAL_ALIGNMENT_CENTER,1280,px,5,Color("070809ac"))
@@ -121,7 +122,7 @@ func _draw():
 		draw_line(Vector2(22,y),Vector2(1258,y),Color("a9905666"))
 		for x in [22,1258]:diamond(Vector2(x,y),7,GOLD)
 	label(324,"H O R I Z O N T E",72,PAPER)
-	label(370,"E S C O L H A   A   A R E N A",17,GOLD)
+	label(370,"E S C O L H A   O   D E S T I N O",17,GOLD)
 	for side in [-1,1]:
 		draw_line(Vector2(640+side*143,363),Vector2(640+side*252,363),Color("ad915c"))
 		diamond(Vector2(640+side*134,363),5,GOLD)
@@ -134,9 +135,12 @@ func _draw():
 		if active:
 			draw_rect(r.grow(-5),Color("b68e4c99"),false,1)
 			for side in [-1,1]:diamond(r.get_center()+Vector2(side*(r.size.x*.5+11),0),8,GOLD)
-	for i in 2:
+	for i in 3:
 		var y=OPTIONS[i].get_center().y
-		label(y+9,["Arena Plana  3×3","Arena das Garças  3×3"][i],27,PAPER if i==selected else Color("c3b89f"))
-	label(572,"Sair do jogo",20,PAPER if selected==2 else Color("c3b89f"))
-	label(623,"Preparando a Arena das Garças…" if loading and selected==1 else "F4   Parar o tempo e voar     ·     C   Câmera livre durante a pausa",18,Color("d4c9b2"))
-	label(665,"A   Selecionar       ·       Direcional   Navegar" if pad else "Enter   Selecionar       ·       ↑ ↓   Navegar",16,GOLD)
+		label(y+9,["Arena Plana  3×3","Arena das Garças  3×3","Catacumbas do Vale Perdido"][i],27,PAPER if i==selected else Color("c3b89f"))
+	label(641,"Sair do jogo",20,PAPER if selected==3 else Color("c3b89f"))
+	if loading:label(682,"Preparando o cenário…",18,GOLD)
+	else:
+		var tip="A   Selecionar       ·       Direcional   Navegar" if pad else "Enter   Selecionar       ·       ↑ ↓   Navegar"
+		if selected==2:tip+="       ·       F8   Mapa e ferramentas"
+		label(682,tip,16,GOLD)

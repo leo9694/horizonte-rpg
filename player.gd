@@ -38,6 +38,7 @@ const ROLL_INVULNERABLE_TIME:=.25
 const LEAP_TIME:=.60
 const DOUBLE_TAP:=.26
 var stamina:=MAX_STAMINA
+var flight=preload("res://combat_flight.gd").new()
 var buffered_roll:=Vector3.ZERO
 var buffered_axis:=Vector2.ZERO
 var dash_left:=0.
@@ -45,7 +46,7 @@ var dash_dir:=Vector3.ZERO
 var leaping:=false
 var dash_side:=1.
 
-# Apenas a locomoção mantém inércia. O efeito já fornece o impulso deste passo.
+# Apenas a locomoÃ§Ã£o mantÃ©m inÃ©rcia. O efeito jÃ¡ fornece o impulso deste passo.
 var locomotion:=Vector3.ZERO
 
 var body=preload("res://combat_body.gd").new()
@@ -54,6 +55,7 @@ var previous_pitch:=0.
 var safe_time:=0.
 func _ready():
 	pad.setup()
+	flight.setup(self,spells.skeleton)
 	spells.skeleton.add_child(steps)
 	spells.skeleton.move_child(steps,0)
 	spells.skeleton.add_child(hit_pose)
@@ -88,7 +90,7 @@ func _capture():
 func _release_mouse():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-# Recebe movimento antes dos Controls, inclusive quando o cursor está sobre a barra.
+# Recebe movimento antes dos Controls, inclusive quando o cursor estÃ¡ sobre a barra.
 func _input(event):
 	if body.hp<=0:return
 	if not is_physics_processing() and event is InputEventJoypadButton:return
@@ -131,12 +133,16 @@ var shake_amount := 0.0
 func shake(amount:float):
 	if camera_shake: shake_amount = maxf(amount,shake_amount)
 
-# Atualize a câmera no mesmo passo que o corpo interpolado.
+# Atualize a cÃ¢mera no mesmo passo que o corpo interpolado.
+func limit_pitch(pitch:float)->float:
+	return clampf(pitch,-1.54,1.54) if flight.flying else clampf(pitch,-1.2,.55)
+
 func _update_camera(delta):
 	if not pending_mouse.is_zero_approx():
 		if not pad.has_target() and not spells.bar.opened:
 			camera_rig.rotation.y = wrapf(camera_rig.rotation.y-pending_mouse.x*sensitivity,-PI,PI)
-			camera_rig.rotation.x = clampf(camera_rig.rotation.x-pending_mouse.y*sensitivity,-1.2,0.55)
+			var pitch=camera_rig.rotation.x-pending_mouse.y*sensitivity
+			camera_rig.rotation.x=limit_pitch(pitch)
 		pending_mouse=Vector2.ZERO
 	if body.hp>0 and not spells.bar.opened:pad.camera_step(self,delta)
 	elif body.hp<=0:camera_rig.rotation.x=lerpf(camera_rig.rotation.x,-.24,1.-exp(-5.*delta))
@@ -145,7 +151,7 @@ func _update_camera(delta):
 	camera.v_offset = shake_amount*cos(Time.get_ticks_msec()*.132)
 	camera.position.z = lerpf(camera.position.z,zoom if body.hp>0 else maxf(zoom,5.8),1-exp(-15*delta))
 	if circular_arena:
-		# Interseção da haste da câmera com o limite interno das arquibancadas.
+		# InterseÃ§Ã£o da haste da cÃ¢mera com o limite interno das arquibancadas.
 		var arm=camera_rig.global_basis.z
 		var xz=Vector2(arm.x,arm.z)
 		var off=camera_rig.global_position+camera_rig.global_basis.x*camera.position.x
@@ -154,7 +160,7 @@ func _update_camera(delta):
 		var d=maxf(.001,xz.length_squared())
 		var span=sqrt(maxf(0.,b*b+d*(22.56*22.56-pivot.length_squared())))
 		camera.position.z=minf(camera.position.z,maxf(.42,(span-b)/d))
-	# Mantém a câmera acima do solo ao olhar para cima.
+	# MantÃ©m a cÃ¢mera acima do solo ao olhar para cima.
 	camera.position.y = maxf(0.0,(0.24-camera_rig.global_position.y+camera.position.z*sin(camera_rig.rotation.x))/cos(camera_rig.rotation.x))
 
 func _on_damage(_amount):
@@ -179,7 +185,7 @@ func _orbit_velocity(motion:Vector3,delta:float)->Vector3:
 	var right=forward.cross(Vector3.UP)
 	var approach=minf(motion.dot(forward),maxf(0.,radius-LOCK_STOP_DISTANCE)*14.)
 	var lateral=clampf(motion.dot(right),-radius*LOCK_ORBIT_RATE,radius*LOCK_ORBIT_RATE)
-	# Avança sobre o arco, evitando o afastamento que um passo tangente gera.
+	# AvanÃ§a sobre o arco, evitando o afastamento que um passo tangente gera.
 	var next_radius=radius-approach*delta
 	var angle=lateral*delta/radius
 	return (forward*(radius-next_radius*cos(angle))+right*next_radius*sin(angle))/delta
@@ -221,7 +227,7 @@ func _dash_input(axis:Vector2,direction:Vector3,roll:=false):
 		stamina-=ROLL_COST
 		jump_buffer=0.
 		spells.interrupt()
-		# Uma sequência pode começar e terminar no mesmo clipe, sem passar por Idle.
+		# Uma sequÃªncia pode comeÃ§ar e terminar no mesmo clipe, sem passar por Idle.
 		if player.current_animation in ["move/Roll","move/RollRun","move/RollBack"]:
 			player.stop(true)
 	locked_roll=pad.has_target() and not leaping
@@ -230,7 +236,7 @@ func _dash_input(axis:Vector2,direction:Vector3,roll:=false):
 
 func _check_perfect_roll(a:Vector3,b:Vector3,radius:float):
 	if perfect_this_roll or leaping or ROLL_TIME-dash_left>=PERFECT_WINDOW:return
-	# Conta também o golpe que teria acertado se o jogador não tivesse rolado.
+	# Conta tambÃ©m o golpe que teria acertado se o jogador nÃ£o tivesse rolado.
 	for point in [roll_origin,body.global_position]:
 		var nearest:=a if a==b else Geometry3D.get_closest_point_to_segment(point,a,b)
 		if point.distance_squared_to(nearest)>radius*radius:continue
@@ -250,6 +256,7 @@ func can_pick_up(point:Vector3)->bool:
 	return Vector2(offset.x,offset.z).length_squared()<=1.2*1.2
 
 func _die():
+	flight.reset()
 	air_time=0.
 	landing_left=0.
 	hit_pose.active=false
@@ -285,59 +292,54 @@ func _physics_process(delta):
 		body.hp=mini(body.max_hp,body.hp+12)
 		safe_time=7.54
 	var axis := Input.get_vector("left","right","forward","back",.15)
-	# Mantém a caminhada perto do centro, com resposta plena antes do limite físico.
+	# MantÃ©m a caminhada perto do centro, com resposta plena antes do limite fÃ­sico.
 	axis=(axis/.92).limit_length(1.)
 	var direction := _move_direction(axis)
 	if spells.bar.opened: direction=Vector3.ZERO
-	if Input.is_action_just_pressed("sprint") and not spells.bar.opened:
+	var ready_for_input=spells.bar.gameplay_ready()
+	if flight.flying and body.speed_factor<=0.:flight.stop()
+	var toggle=Input.is_action_just_pressed("flight_toggle")
+	if ready_for_input and dash_left<=0. and body.speed_factor>0.:
+		if flight.flying and (toggle or Input.is_action_just_pressed("flight_drop")):
+			flight.stop()
+			velocity.y=minf(0.,velocity.y)
+		elif not flight.flying and (toggle or Input.is_action_just_pressed("flight_takeoff")):
+			flight.flying=true
+			flight.motion=locomotion+Vector3.UP*(8. if is_on_floor() else 0.)
+			jump_buffer=0.
+			buffered_roll=Vector3.ZERO
+			landing_left=0.
+	if not flight.flying and Input.is_action_just_pressed("sprint") and not spells.bar.opened:
 		sprinting = not sprinting
 	dash_left=maxf(0.,dash_left-delta)
 	if body.speed_factor<=0.: dash_left=0.
 	if dash_left<=0.:locked_roll=false
-	# Só um toque confirmado cancela o ataque. Segurar B continua sendo corrida.
+	# SÃ³ um toque confirmado cancela o ataque. Segurar B continua sendo corrida.
 	var cancel_tap=pad.roll_pending and spells.casting
 	var tap=pad.update_b(axis,delta)
 	if cancel_tap and tap.is_zero_approx():tap=Vector2.DOWN
-	if not tap.is_zero_approx():
+	if flight.flying:buffered_roll=Vector3.ZERO
+	elif not tap.is_zero_approx():
 		_dash_input(tap,_move_direction(tap),true)
 	else:_dash_input(axis,direction)
-	# O tempo restante da própria esquiva delimita a proteção, inclusive em sequência.
+	# O tempo restante da prÃ³pria esquiva delimita a proteÃ§Ã£o, inclusive em sequÃªncia.
 	body.evading=not leaping and dash_left>ROLL_TIME-ROLL_INVULNERABLE_TIME+.000001
-	if dash_left<=0.:
-		stamina=minf(MAX_STAMINA,stamina+STAMINA_REGEN*delta)
-	var speed := sprint_speed if sprinting or pad.running else walk_speed
-	speed*=body.speed_factor
-	var desired=direction*speed
-	var accel=88.0
-	if desired.is_zero_approx():accel=132.0
-	elif desired.dot(locomotion)<0.:accel=155.0
-	if not is_on_floor():accel*=.52
-	locomotion=locomotion.move_toward(desired,delta*accel)
-	if body.speed_factor==0: locomotion=Vector3.ZERO
 	var walking_locked=pad.has_target() and dash_left<=0.
-	if walking_locked:
-		locomotion=_orbit_velocity(locomotion,delta)
-	var planar:Vector3=locomotion+body.push
-	if dash_left>0.:
-		var duration:=LEAP_TIME if leaping else ROLL_TIME
-		# Integra a curva de desaceleração sem guardar velocidade residual.
-		var a:=dash_left/duration
-		var b:=maxf(0.,dash_left-delta)/duration
-		var distance:=(4.2 if leaping else 4.6)*(a-b)*(.55+.45*(a+b))
-		planar=dash_dir*distance*body.speed_factor/delta+body.push
-		direction=dash_dir
-	velocity.x = planar.x
-	velocity.z = planar.z
-	jump_buffer = 0.13 if dash_left<=0. and spells.bar.gameplay_ready() and Input.is_action_just_pressed("jump") else maxf(0,jump_buffer-delta)
-	if is_on_floor() and jump_buffer>0 and body.speed_factor>0:
-		running_jump=locomotion.length()>1.8 or desired.length()>2.
-		velocity.y = jump_speed
-		jump_buffer = 0
+	if flight.flying:
+		var lift=Input.get_axis("flight_down","flight_up")
+		var course=camera_rig.global_basis*Vector3(axis.x,0.,axis.y)
+		var steer=course+Vector3.UP*lift if ready_for_input else Vector3.ZERO
+		velocity=flight.steer(steer,ready_for_input and (Input.is_action_pressed("sprint") or pad.b_time>=pad.HOLD),delta,self)
+		locomotion=flight.motion.slide(Vector3.UP).limit_length(sprint_speed)
+		jump_buffer=0.
+		direction=flight.motion.slide(Vector3.UP)
 	else:
-		velocity.y -= 16.0*delta
+		direction=_ground_motion(direction,walking_locked,delta)
 	var before=global_position
 	move_and_slide()
-	# O pouso acompanha o contato real com o solo e nunca bloqueia uma nova ação.
+	if flight.flying and is_on_floor() and flight.motion.y<=0.:flight.stop()
+	flight.after_move(self,delta,dash_left<=0.)
+	# O pouso acompanha o contato real com o solo e nunca bloqueia uma nova aÃ§Ã£o.
 	landing_left=maxf(0.,landing_left-delta)
 	if not is_on_floor():
 		air_time+=delta
@@ -347,7 +349,7 @@ func _physics_process(delta):
 		air_time=0.
 	if dash_left>0.:landing_left=0.
 	if circular_arena:position=get_parent().get_node("Arena").confine(position)
-	else:
+	elif not get_parent().get_meta("dungeon",false):
 		position.x = clampf(position.x,-96,96)
 		position.z = clampf(position.z,-96,96)
 	if walking_locked or (locked_roll and pad.has_target()):
@@ -371,7 +373,8 @@ func _physics_process(delta):
 		# O contato com uma parede ou outro mago pode bloquear parte do passo.
 		stride_velocity=((global_position-before)/delta-body.push).slide(Vector3.UP).limit_length(locomotion.length())
 	var pace=stride_velocity.length()/maxf(.01,body.speed_factor)
-	if dash_left>0.:
+	if flight.flying:clip="Idle"
+	elif dash_left>0.:
 		if leaping:clip="JumpRun"
 		elif backward_roll:clip="RollBack"
 		else:clip="RollRun" if running_roll else "Roll"
@@ -403,3 +406,35 @@ func _physics_process(delta):
 		"Jog_Fwd":cadence=clampf(pace/3.85,.76,1.28)
 		"Sprint":cadence=clampf(pace/6.7,.88,1.3)
 	player.speed_scale=cadence*body.speed_factor
+
+func _ground_motion(direction:Vector3,walking_locked:bool,delta:float)->Vector3:
+	var speed := sprint_speed if sprinting or pad.running else walk_speed
+	speed*=body.speed_factor
+	var desired=direction*speed
+	var accel=88.0
+	if desired.is_zero_approx():accel=132.0
+	elif desired.dot(locomotion)<0.:accel=155.0
+	if not is_on_floor():accel*=.52
+	locomotion=locomotion.move_toward(desired,delta*accel)
+	if body.speed_factor==0: locomotion=Vector3.ZERO
+	if walking_locked:
+		locomotion=_orbit_velocity(locomotion,delta)
+	var planar:Vector3=locomotion+body.push
+	if dash_left>0.:
+		var duration:=LEAP_TIME if leaping else ROLL_TIME
+		# Integra a curva de desaceleraÃ§Ã£o sem guardar velocidade residual.
+		var a:=dash_left/duration
+		var b:=maxf(0.,dash_left-delta)/duration
+		var distance:=(4.2 if leaping else 4.6)*(a-b)*(.55+.45*(a+b))
+		planar=dash_dir*distance*body.speed_factor/delta+body.push
+		direction=dash_dir
+	velocity.x = planar.x
+	velocity.z = planar.z
+	jump_buffer = 0.13 if dash_left<=0. and spells.bar.gameplay_ready() and Input.is_action_just_pressed("jump") else maxf(0,jump_buffer-delta)
+	if is_on_floor() and jump_buffer>0 and body.speed_factor>0:
+		running_jump=locomotion.length()>1.8 or desired.length()>2.
+		velocity.y = jump_speed
+		jump_buffer = 0
+	else:
+		velocity.y -= 16.0*delta
+	return direction

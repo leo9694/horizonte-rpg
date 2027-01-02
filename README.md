@@ -6,6 +6,19 @@ Escolha **Arena Plana 3×3** ou **Arena das Garças 3×3** com as setas, W/S,
 controle ou mouse. Confirme com Enter, A ou clique. Para trocar de cenário,
 volte ao menu pela pausa e inicie outra partida.
 
+### Voo em combate
+
+Segure **E** para decolar e continuar subindo. **F** (X no controle) alterna o voo.
+No ar, segure **Espaço ou E** (A) para subir e **Ctrl ou Q** (L3) para descer.
+Use WASD ou o analógico esquerdo para voar na direção da câmera. Solte os comandos
+para pairar ou pressione **G** para cair. Tocar o chão encerra o voo.
+No chão, Espaço continua sendo esquiva e Q continua sendo salto.
+
+Planar e pairar são gratuitos e permitem recuperar estamina. Segure **Shift**
+(B) enquanto se move para acelerar. A aceleração consome 20 pontos de
+estamina por segundo. Ao esgotar a barra, você volta a planar. Solte e
+pressione o acelerador novamente para usar a estamina recuperada.
+
 ### Voo com o tempo parado
 
 Em qualquer arena, **F4** congela o combate e mantém a física do personagem.
@@ -82,24 +95,24 @@ variantes procedurais, fusões e invocações.
 
 ## Como executar
 
-O repositório inclui o código, as cenas, os shaders, os testes e a Universal Animation
-Library de Quaternius (CC0). Os modelos Mixamo e os arquivos do pacote de magias
-são instalados localmente, com as respectivas permissões de uso.
+No Windows, abra `Jogar.cmd` para preparar o Godot e iniciar a partida.
+Com o Godot 4.7.2 instalado, também é possível abrir `project.godot` e pressionar F5.
 
-1. Instale o Godot 4.7.2 e Python 3.10 ou superior.
-2. Coloque os modelos Mixamo `X Bot.fbx` e `Y Bot.fbx` e o arquivo
-   `Human Spellcasting Animations FREE.zip` em Downloads. Use os modelos com
-   esqueleto e o pacote com animações HumanF em FBX e texturas de magia.
-3. Na raiz do projeto, execute o comando abaixo. O instalador importa os arquivos
-   e gera as quatro bibliotecas de animação para os dois personagens.
+O esqueleto do jogador e dos magos é o UAL de Quaternius (CC0).
+Os cinco FBX de Human Spellcasting Animations FREE e a biblioteca convertida
+`assets/spells/ual_casts.res` ficam em `assets/spells/`. A biblioteca contém
+os gestos de Chama, Gelo, Feixe, Trovão e Pulso e três variações para
+Invocação (arquivada), Luz e Escuridão. As pernas continuam usando a pose de
+locomoção ou voo durante a conjuração.
+
+Para reconstruir a biblioteca após alterar os FBX, execute na raiz do projeto
+com o Godot disponível no PATH.
 
 ```sh
-python tools/instalar.py --godot godot
+godot --headless --import
+godot --headless -s tools/ual_casts.gd
+godot --headless --fixed-fps 60 -s tools/test_ual_casts.gd
 ```
-
-Se o Godot estiver fora do PATH, substitua o segundo `godot` pelo caminho completo
-do executável entre aspas. Use `--source "pasta"` para indicar outra pasta de recursos.
-Abra `project.godot` no editor e pressione F5.
 
 ## Controles
 
@@ -118,11 +131,7 @@ A área jogável mede 192 × 192 m. As árvores e montanhas além da borda são 
 A cena world.tscn instancia player.tscn. Selecione Hero para ajustar velocidades,
 impulso do salto e sensibilidade da câmera no inspetor.
 
-O X Bot usa os materiais do FBX original. A biblioteca movement.res contém quatro
-clipes da Universal Animation Library de Quaternius adaptados ao esqueleto Mixamo.
-O Godot remove o sufixo Loop dos nomes na importação. Para regenerar a biblioteca
-após importar os arquivos, execute o Godot na pasta do projeto com
-`--headless -s tools/retarget.gd`. A licença da UAL está em assets/UAL-license.txt.
+A licença da UAL está em `assets/UAL-license.txt`.
 
 ## Magias
 

@@ -18,9 +18,9 @@ func snap(name):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://../.engine/"+name+".png")
 
-func sample(v,ground,hover,count):
+func sample(v,ground,hover,count,fast=false):
 	for i in count:
-		pose.animate(1./120.,v,ground,hover)
+		pose.animate(1./120.,v,ground,hover,fast)
 		var rig=pose.rig
 		for side in ["_l","_r"]:
 			var foot=rig.get_bone_global_pose(pose.joints["foot"+side])
@@ -67,12 +67,15 @@ func run():
 	cam.look_at_from_position(Vector3(3.2,1.,.1),Vector3(0,.95,0))
 	await snap("pose-side")
 	sample(Vector3.ZERO,false,true,240)
-	sample(Vector3.BACK*12.,false,true,130)
+	sample(Vector3.BACK*8.,false,true,130)
+	var upright=absf(pose.lean)<.001 and not pose.trails.visible
+	sample(Vector3.BACK*22.,false,true,130,true)
+	var boosted=pose.lean>.8 and pose.trails.visible
 	await snap("pose-fast")
 	sample(Vector3.ZERO,false,true,180)
 	sample(Vector3.DOWN*6.,false,false,60)
 	sample(Vector3.ZERO,true,false,110)
 	print("abertura dos pés ",toe_yaw," graus")
 	print("mão lateral ",max_hand," m, tornozelo ",max_ankle," graus, variação máxima em 1/120 s ",worst_step," m, ",worst_turn," graus em ",label)
-	var valid=max_ankle<22. and toe_yaw<8. and max_hand<.34 and worst_step<.04 and worst_turn<5.
+	var valid=upright and boosted and max_ankle<22. and toe_yaw<8. and max_hand<.34 and worst_step<.04 and worst_turn<5.
 	quit(0 if valid else 1)
